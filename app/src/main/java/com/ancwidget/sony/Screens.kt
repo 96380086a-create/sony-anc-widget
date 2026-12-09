@@ -55,7 +55,7 @@ object Screens {
     fun allSettings() = Screen("כל הגדרות המכשיר", onShow = { it.exec(AncController.Action.LoadSettings) }) { st ->
         val set = st.settings
         val linked = st.link == LinkState.CONNECTED || st.link == LinkState.CONNECTING
-        if (set.isEmpty()) {
+        if (S.LOADED !in set) {
             if (linked) loading("טוען את ההגדרות מהאוזניות…")
             else {
                 note("כדי לראות ולשנות הגדרות, האוזניות צריכות להיות מחוברות לטלפון.", top = 20)
@@ -429,7 +429,7 @@ object Screens {
 
     // ------------------------------------------------------------------ Ear tip fit test
 
-    fun fitTest() = Screen("בדיקת התאמת האטמים") { st ->
+    fun fitTest() = Screen("בדיקת התאמת האטמים", onShow = { AncController.resetFitIfIdle(it.ctx) }) { st ->
         val state = st.settings[S.FIT_STATE] ?: 0
         image(R.drawable.ill_fit, 130)
         when (state) {
@@ -460,6 +460,7 @@ object Screens {
                     0x04 -> "נראה שהאוזנייה השמאלית לא באוזן."
                     0x05 -> "נראה שהאוזנייה הימנית לא באוזן."
                     0x06 -> "נראה ששתי האוזניות לא באוזניים."
+                    0x10 -> "אין חיבור לאוזניות. ודא שהן מחוברות לטלפון ונסה שוב."
                     else -> "המדידה נכשלה. נסה שוב במקום שקט, בלי לזוז."
                 })
                 button("ניסיון חוזר") { host.exec(AncController.Action.FitTest) }
@@ -479,6 +480,11 @@ object Screens {
         paragraph("האוזניות יכולות להיות מחוברות לשני מכשירים בו־זמנית. הקש על מכשיר כדי לחבר, לנתק או להסיר אותו.", top = 8)
         val list = st.devices
         if (list == null) { loading("טוען את רשימת המכשירים…"); return@Screen }
+        if (list.isEmpty() && st.link == LinkState.ERROR) {
+            note(st.lastError ?: "אין חיבור לאוזניות.")
+            button("ניסיון חוזר") { host.exec(AncController.Action.LoadDevices) }
+            return@Screen
+        }
         val connected = list.filter { it.connected }
         val paired = list.filter { !it.connected }
         heading("מחוברים")

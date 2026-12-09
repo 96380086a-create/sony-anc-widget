@@ -91,7 +91,7 @@ class EqChartView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? =
                 downX = e.x; downY = e.y
                 dragBand = if (editable) ((e.x - left) / ((right - left) / 10f)).toInt().takeIf { it in 0..9 } ?: -1 else -1
                 working = bands.toMutableList()
-                parent?.requestDisallowInterceptTouchEvent(true)
+                if (editable) parent?.requestDisallowInterceptTouchEvent(true)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {

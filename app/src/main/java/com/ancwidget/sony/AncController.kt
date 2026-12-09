@@ -101,7 +101,9 @@ object AncController {
             }
             is Action.SetBgm -> publish { it.copy(bgmOn = a.on) }
             is Action.SetBgmRoom -> publish { it.copy(bgmRoom = a.room) }
-            is Action.Apply -> publish { it.copy(pendingMode = a.mode, ambientLevel = a.level ?: it.ambientLevel) }
+            is Action.Apply -> publish {
+                it.copy(pendingMode = a.mode, ambientLevel = if (a.mode == AncMode.AMBIENT) a.level ?: it.ambientLevel else it.ambientLevel)
+            }
             is Action.FitTest -> publish { it.copy(settings = it.settings + (S.FIT_STATE to 1) - S.FIT_L - S.FIT_R - S.FIT_ERR) }
             is Action.FitCancel -> { fitCancelled = true; publish { it.copy(settings = it.settings + (S.FIT_STATE to 0)) } }
             is Action.SetSetting -> publish { it.copy(settings = it.settings + (a.key to a.value)) }
@@ -115,7 +117,7 @@ object AncController {
 
     private fun runAction(action: Action) {
         try {
-            if (!ensureConnected()) return
+            if (!ensureConnected()) { onConnectFailed(action); return }
             val s = session ?: return
             when (action) {
                 Action.Refresh -> Unit
@@ -163,10 +165,7 @@ object AncController {
                 }
                 Action.PairingMode -> s.send(byteArrayOf(0x34, devType.toByte(), 0x01, 0x00), SonyProtocol.TYPE_COMMAND_2)
                 Action.FitTest -> runFitTest(s)
-                Action.FitCancel -> {
-                    s.send(byteArrayOf(0xF8.toByte(), 0x06, 0x01, 0x00, 0xFF.toByte(), 0xFF.toByte()))
-                    s.send(byteArrayOf(0xF4.toByte(), 0x06, 0x00, 0x00))
-                }
+                Action.FitCancel -> Unit // handled by the running test loop
                 is Action.SetSetting -> applySetting(s, action.key, action.value)
                 is Action.SetBgmRoom -> {
                     if (bgmType >= 0) {
@@ -181,10 +180,31 @@ object AncController {
             }
         } catch (t: Throwable) {
             Log.d("action failed: $t")
-            publish { it.copy(pendingMode = null, lastError = t.message ?: t.toString()) }
+            publish { it.copy(pendingMode = null, lastError = appCtx.getString(R.string.err_action)) }
         } finally {
             scheduleDisconnect()
         }
+    }
+
+    /** Leaves screens that wait for an answer in a sensible state when we could not connect. */
+    private fun onConnectFailed(action: Action) {
+        when (action) {
+            Action.FitTest -> publish { it.copy(settings = it.settings + (S.FIT_STATE to 3) + (S.FIT_ERR to 0x10)) }
+            Action.LoadDevices -> publish { it.copy(devices = emptyList()) }
+            Action.LoadSettings -> publish { it.copy(settings = it.settings + (S.LOADED to 1)) }
+            else -> Unit
+        }
+    }
+
+    /** Closes the current connection (e.g. after choosing different headphones). */
+    fun dropConnection() {
+        worker.execute { session?.close() }
+    }
+
+    /** Clears a fit-test state left over from an interrupted run. */
+    fun resetFitIfIdle(ctx: Context) {
+        init(ctx)
+        if (!fitRunning) publish { it.copy(settings = it.settings - S.FIT_STATE - S.FIT_L - S.FIT_R - S.FIT_ERR) }
     }
 
     @SuppressLint("MissingPermission")
@@ -212,7 +232,7 @@ object AncController {
             return false
         }
         publish { it.copy(link = LinkState.CONNECTING, lastError = null) }
-        val s = SonySession(device, ::onPayload) { onSessionClosed() }
+        val s = SonySession(device, ::onPayload) { closed -> onSessionClosed(closed) }
         try {
             s.open()
         } catch (e: Exception) {
@@ -329,12 +349,13 @@ object AncController {
     }
 
     private fun parseAsm(p: ByteArray) {
-        if (p.size < 6) return
+        if (p.size < 3) return
         val type = p[1].toInt() and 0xFF
         if (type == SonyProtocol.ASM_BUTTON) {
-            if (p.size >= 3) putSetting(S.NC_TOGGLE to (p[2].toInt() and 0xFF))
+            putSetting(S.NC_TOGGLE to (p[2].toInt() and 0xFF))
             return
         }
+        if (p.size < 6) return
         val u = IntArray(p.size) { p[it].toInt() and 0xFF }
         val noNc = type == SonyProtocol.ASM_SEAMLESS || type == SonyProtocol.ASM_ON_OFF
         val na = type == SonyProtocol.ASM_DUAL_NC_MODE_SWITCH_NA
@@ -448,7 +469,8 @@ object AncController {
     private fun loadDevices(s: SonySession) {
         val t2 = SonyProtocol.TYPE_COMMAND_2
         for (t in listOf(devType, if (devType == 0x02) 0x00 else 0x02)) {
-            if (s.request(byteArrayOf(0x36, t.toByte()), 0x37, 1200, t2) != null) { devType = t; return }
+            val r = s.request(byteArrayOf(0x36, t.toByte()), 0x37, 1200, t2)
+            if (r != null && r.size > 1 && (r[1].toInt() and 0xFF) == t) { devType = t; return }
         }
         publish { it.copy(devices = it.devices ?: emptyList()) }
     }
@@ -475,7 +497,14 @@ object AncController {
     }
 
     /** Earbud-tip fit test: enter detection mode, start, wait for the result, read it, leave the mode. */
+    @Volatile private var fitRunning = false
+
     private fun runFitTest(s: SonySession) {
+        fitRunning = true
+        try { runFitTestInner(s) } finally { fitRunning = false }
+    }
+
+    private fun runFitTestInner(s: SonySession) {
         fitCancelled = false
         fun fail(code: Int) = publish { it.copy(settings = it.settings + (S.FIT_STATE to 3) + (S.FIT_ERR to code)) }
         s.send(byteArrayOf(0xF4.toByte(), 0x06, 0x01, 0x01))
@@ -492,7 +521,9 @@ object AncController {
         }
         val status = fitStatus
         val error = fitError
-        if (!fitCancelled) {
+        if (fitCancelled) {
+            s.send(byteArrayOf(0xF8.toByte(), 0x06, 0x01, 0x00, 0xFF.toByte(), 0xFF.toByte()))
+        } else {
             if (status == 2) {
                 val r = s.request(byteArrayOf(0xFA.toByte(), 0x06), 0xFB, 2000)
                 if (r != null && r.size >= 4) {
@@ -525,10 +556,12 @@ object AncController {
         if (bgmType >= 0) q(0xE6, bgmType, reply = 0xE7)
         val t2 = SonyProtocol.TYPE_COMMAND_2
         for (t in listOf(0x01, 0x02, 0x00, 0x03)) {
-            if (q(0x46, t, reply = 0x47, t = t2) != null) { vgType = t; break }
+            val r = q(0x46, t, reply = 0x47, t = t2)
+            if (r != null && r.size > 1 && (r[1].toInt() and 0xFF) == t) { vgType = t; break }
         }
         q(0x46, 0x20, reply = 0x47, t = t2)
         q(0x36, 0x01, reply = 0x37, t = t2)
+        publish { it.copy(settings = it.settings + (S.LOADED to 1)) }
         Log.d("settings: " + currentState().settings)
     }
 
@@ -555,6 +588,28 @@ object AncController {
             S.VG_VOL -> s.send(b(0x48, 0x20, v and 0xFF, 0x00), SonyProtocol.TYPE_COMMAND_2)
             S.SRC_SWITCH -> s.send(b(0x38, 0x01, v), SonyProtocol.TYPE_COMMAND_2)
         }
+        // Read the value back so the screen shows what the earbuds actually accepted
+        val t1 = SonyProtocol.TYPE_COMMAND_1
+        val t2 = SonyProtocol.TYPE_COMMAND_2
+        val (query, reply, type) = when (key) {
+            S.DSEE -> Triple(b(0xE6, 0x01), 0xE7, t1)
+            S.CONN_PRIOR -> Triple(b(0xE6, 0x00), 0xE7, t1)
+            S.TOUCH_L, S.TOUCH_R -> Triple(b(0xF6, 0x03), 0xF7, t1)
+            S.NC_TOGGLE -> Triple(b(0x66, 0x30), 0x67, t1)
+            S.HEAD_GESTURE -> Triple(b(0xF6, 0x0F), 0xF7, t1)
+            S.AUTO_PAUSE -> Triple(b(0xF6, 0x01), 0xF7, t1)
+            S.VOICE_ASSIST -> Triple(b(0xF6, 0x04), 0xF7, t1)
+            S.BATTERY_SAFE -> Triple(b(0x26, 0x0B), 0x27, t1)
+            S.CARING_CHARGE -> Triple(b(0x26, 0x0C), 0x27, t1)
+            S.AUTO_OFF -> Triple(b(0x26, 0x05), 0x27, t1)
+            S.SELF_VOICE -> Triple(b(0xF6, 0x08), 0xF7, t1)
+            S.VG_ON -> Triple(b(0x46, vgType), 0x47, t2)
+            S.VG_VOL -> Triple(b(0x46, 0x20), 0x47, t2)
+            S.SRC_SWITCH -> Triple(b(0x36, 0x01), 0x37, t2)
+            else -> return
+        }
+        Thread.sleep(150)
+        s.request(query, reply, 800, type)
     }
 
     private fun parseCommonStatus(p: ByteArray) {
@@ -589,7 +644,9 @@ object AncController {
         }
     }
 
-    private fun onSessionClosed() {
+    private fun onSessionClosed(closed: SonySession) {
+        // An older connection closing must not clear a newer one
+        if (session !== closed && session != null) return
         session = null
         publish { it.copy(link = LinkState.DISCONNECTED, pendingMode = null) }
         main.post { idleListeners.forEach { it() } }
@@ -612,14 +669,22 @@ object AncController {
         // onSessionClosed is called by the reader thread
     }
 
+    @Volatile private var lastWidgetKey = ""
+
     private fun publish(change: (HeadphoneState) -> HeadphoneState) {
         val s = StateStore.update(appCtx, change)
+        // Widgets and the tile only show mode, battery and link: skip redraws when those did not change
+        val key = "${s.mode}|${s.pendingMode}|${s.link}|${s.batteryLeft}|${s.batteryRight}|${s.batteryCase}|${s.lastError}"
+        val widgetChanged = key != lastWidgetKey
+        lastWidgetKey = key
         main.post {
             listeners.forEach { it(s) }
-            AncWidgetProvider.updateAll(appCtx)
-            try {
-                TileService.requestListeningState(appCtx, ComponentName(appCtx, AncTileService::class.java))
-            } catch (_: Exception) {}
+            if (widgetChanged) {
+                AncWidgetProvider.updateAll(appCtx)
+                try {
+                    TileService.requestListeningState(appCtx, ComponentName(appCtx, AncTileService::class.java))
+                } catch (_: Exception) {}
+            }
         }
     }
 }

@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
 class SonySession(
     private val device: BluetoothDevice,
     private val onPayload: (Int, ByteArray) -> Unit,
-    private val onClosed: () -> Unit,
+    private val onClosed: (SonySession) -> Unit,
 ) {
     companion object {
         val UUID_V2: UUID = UUID.fromString("956C7B26-D49A-4BA8-B03F-B17D393CB6E2")
@@ -41,9 +41,9 @@ class SonySession(
     @Throws(IOException::class)
     fun open() {
         var lastError: IOException? = null
+        // Two attempts only: each failed connect can take several seconds when the earbuds are away.
         val attempts = listOf<() -> BluetoothSocket>(
             { device.createRfcommSocketToServiceRecord(UUID_V2) },
-            { device.createInsecureRfcommSocketToServiceRecord(UUID_V2) },
             { device.createRfcommSocketToServiceRecord(UUID_V1) },
         )
         for (make in attempts) {
@@ -87,9 +87,10 @@ class SonySession(
                 if (n < 0) break
                 for (k in 0 until n) {
                     val v = buf[k].toInt() and 0xFF
-                    if (!inFrame) {
-                        if (v == SonyProtocol.HEADER) { inFrame = true; frame.reset(); frame.write(v) }
-                    } else {
+                    if (v == SonyProtocol.HEADER) {
+                        // start of a frame (also re-syncs if a previous frame was cut off)
+                        inFrame = true; frame.reset(); frame.write(v)
+                    } else if (inFrame) {
                         frame.write(v)
                         if (v == SonyProtocol.TRAILER) {
                             inFrame = false
@@ -104,7 +105,7 @@ class SonySession(
             val wasOpen = isOpen
             close()
             if (wasOpen) Log.d("connection closed by headphones")
-            onClosed()
+            onClosed(this)
         }
     }
 

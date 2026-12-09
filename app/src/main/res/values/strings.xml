@@ -124,4 +124,5 @@
     <string name="menu_shortcuts">קיצורים</string>
     <string name="all_device_settings">כל הגדרות המכשיר</string>
     <string name="adaptive_title">שליטה אדפטיבית בקול</string>
+    <string name="err_action">הפעולה לא הושלמה. נסה שוב.</string>
 </resources>

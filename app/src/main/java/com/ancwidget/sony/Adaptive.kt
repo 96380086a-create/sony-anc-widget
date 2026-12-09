@@ -61,19 +61,27 @@ object Adaptive {
 
     @SuppressLint("MissingPermission")
     fun setEnabled(ctx: Context, on: Boolean) {
-        prefs(ctx).edit().putBoolean("enabled", on).apply()
+        val enable = on && hasPermission(ctx)
+        prefs(ctx).edit().putBoolean("enabled", enable).apply()
         val client = ActivityRecognition.getClient(ctx)
-        if (on) {
-            if (!hasPermission(ctx)) return
+        if (enable) {
             val transitions = Activity.entries.flatMap { a -> a.types.map { t ->
                 ActivityTransition.Builder().setActivityType(t)
                     .setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_ENTER).build()
             } }
-            client.requestActivityTransitionUpdates(ActivityTransitionRequest(transitions), pendingIntent(ctx))
-                .addOnSuccessListener { Log.d("adaptive: listening for activity changes") }
-                .addOnFailureListener { Log.d("adaptive: request failed: $it") }
+            try {
+                client.requestActivityTransitionUpdates(ActivityTransitionRequest(transitions), pendingIntent(ctx))
+                    .addOnSuccessListener { Log.d("adaptive: listening for activity changes") }
+                    .addOnFailureListener {
+                        Log.d("adaptive: request failed: $it")
+                        prefs(ctx).edit().putBoolean("enabled", false).apply()
+                    }
+            } catch (e: Exception) {
+                Log.d("adaptive: request failed: $e")
+                prefs(ctx).edit().putBoolean("enabled", false).apply()
+            }
         } else {
-            client.removeActivityTransitionUpdates(pendingIntent(ctx))
+            try { client.removeActivityTransitionUpdates(pendingIntent(ctx)) } catch (e: Exception) { Log.d("adaptive: remove failed: $e") }
             prefs(ctx).edit().remove("current").apply()
         }
     }

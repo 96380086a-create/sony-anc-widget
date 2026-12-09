@@ -53,6 +53,12 @@ class Ui(val host: Host, val body: LinearLayout) {
 
     private fun add(v: View, params: LinearLayout.LayoutParams = lp()) { body.addView(v, params) }
 
+    private fun selectable(): android.graphics.drawable.Drawable? {
+        val tv = android.util.TypedValue()
+        ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+        return ctx.getDrawable(tv.resourceId)
+    }
+
     fun spacer(h: Int) = add(View(ctx), lp(h = dp(h)))
 
     fun paragraph(text: CharSequence, top: Int = 12) =
@@ -92,7 +98,7 @@ class Ui(val host: Host, val body: LinearLayout) {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = ctx.getDrawable(android.R.drawable.list_selector_background)
+            background = selectable()
             setOnClickListener {
                 if (key in host.expanded) host.expanded.remove(key) else host.expanded.add(key)
                 host.refresh()
@@ -119,7 +125,7 @@ class Ui(val host: Host, val body: LinearLayout) {
             setPadding(dp(20), dp(10), dp(14), dp(10))
             minimumHeight = dp(52)
             if (onClick != null) {
-                background = ctx.getDrawable(android.R.drawable.list_selector_background)
+                background = selectable()
                 setOnClickListener { onClick() }
             }
         }
@@ -156,7 +162,7 @@ class Ui(val host: Host, val body: LinearLayout) {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(18), dp(10), dp(20), dp(10))
-            background = ctx.getDrawable(android.R.drawable.list_selector_background)
+            background = selectable()
             setOnClickListener { onClick() }
         }
         row.addView(View(ctx).apply { setBackgroundResource(if (selected) R.drawable.radio_on else R.drawable.radio_off) },
@@ -173,7 +179,7 @@ class Ui(val host: Host, val body: LinearLayout) {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(20), dp(10), dp(20), dp(10))
-            background = ctx.getDrawable(android.R.drawable.list_selector_background)
+            background = selectable()
             setOnClickListener { onClick() }
         }
         row.addView(View(ctx).apply { setBackgroundResource(if (checked) R.drawable.check_on else R.drawable.check_off) },
@@ -370,7 +376,9 @@ class Ui(val host: Host, val body: LinearLayout) {
                 setImageResource(R.drawable.ic_back)
                 setColorFilter(ctx.getColor(R.color.ink_soft))
                 setPadding(dp(14), dp(14), dp(14), dp(14))
-                background = ctx.getDrawable(android.R.drawable.list_selector_background)
+                val tv = android.util.TypedValue()
+                ctx.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)
+                background = ctx.getDrawable(tv.resourceId)
                 setOnClickListener { onBack() }
             }, LinearLayout.LayoutParams(dp(48), dp(48)))
             bar.addView(TextView(ctx).apply {

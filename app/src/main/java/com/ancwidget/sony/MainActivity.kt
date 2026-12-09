@@ -81,9 +81,9 @@ class MainActivity : Activity(), Host {
         val host = findViewById<android.widget.FrameLayout>(R.id.page_stack)
         host.removeAllViews()
         host.addView(root)
+        screen.onShow?.invoke(this)   // reset screen state before the first draw
         renderStack()
         updateVisibility()
-        screen.onShow?.invoke(this)
     }
 
     override fun pop() {
@@ -473,8 +473,10 @@ class MainActivity : Activity(), Host {
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
             .setTitle(R.string.choose_device)
             .setItems(names) { _, which ->
+                val changed = Settings.deviceAddress(this) != list[which].address
                 Settings.setDeviceAddress(this, list[which].address)
                 updateDeviceName()
+                if (changed) AncController.dropConnection()
                 AncController.execute(this, AncController.Action.Refresh)
             }
             .show()
