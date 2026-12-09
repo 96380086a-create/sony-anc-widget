@@ -4,23 +4,28 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
-    android:orientation="horizontal"
+    android:orientation="vertical"
     android:padding="5dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_track"
+        android:orientation="horizontal"
+        android:padding="3dp">
         <LinearLayout
             android:id="@+id/b_nc"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginStart="3dp"
-            android:layout_marginEnd="3dp"
             android:background="@drawable/wbtn_idle"
             android:gravity="center"
             android:orientation="vertical"
-            android:padding="4dp">
+            android:padding="3dp">
             <ImageView
                 android:id="@+id/b_nc_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
                 android:src="@drawable/ic_mode_nc" />
             <TextView
                 android:id="@+id/b_nc_label"
@@ -38,16 +43,14 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginStart="3dp"
-            android:layout_marginEnd="3dp"
             android:background="@drawable/wbtn_idle"
             android:gravity="center"
             android:orientation="vertical"
-            android:padding="4dp">
+            android:padding="3dp">
             <ImageView
                 android:id="@+id/b_amb_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
                 android:src="@drawable/ic_mode_ambient" />
             <TextView
                 android:id="@+id/b_amb_label"
@@ -65,16 +68,14 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginStart="3dp"
-            android:layout_marginEnd="3dp"
             android:background="@drawable/wbtn_idle"
             android:gravity="center"
             android:orientation="vertical"
-            android:padding="4dp">
+            android:padding="3dp">
             <ImageView
                 android:id="@+id/b_off_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
                 android:src="@drawable/ic_mode_off" />
             <TextView
                 android:id="@+id/b_off_label"
@@ -87,4 +88,5 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
         </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

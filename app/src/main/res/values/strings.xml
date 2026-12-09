@@ -20,20 +20,20 @@
     <string name="mode_ambient_desc">שומעים את הסביבה</string>
     <string name="mode_off_desc">ללא עיבוד</string>
 
-    <string name="section_mode">מצב שליטה ברעשים</string>
+    <string name="section_mode">שליטה בקול הסביבה</string>
     <string name="section_ambient">הגדרות קול סביבתי</string>
     <string name="ambient_level">עוצמת קול סביבתי</string>
     <string name="focus_voice">מיקוד בקולות דיבור</string>
     <string name="auto_ambient">קול סביבתי אוטומטי</string>
     <string name="section_shortcuts">קיצורי דרך</string>
     <string name="add_widget">הוספת ווידג׳ט למסך הבית</string>
-    <string name="add_widget_desc">שלושה כפתורים למעבר מיידי בין המצבים</string>
+    <string name="add_widget_desc">מעבר מהיר בין המצבים</string>
     <string name="add_tile">הוספה להגדרות המהירות</string>
-    <string name="add_tile_desc">אריח שמחליף מצב בכל לחיצה, גם ממסך נעול</string>
+    <string name="add_tile_desc">החלפת מצב מכל מסך</string>
     <string name="widget_manual">לחיצה ארוכה על מסך הבית ← ווידג׳טים ← בקרת רעשים</string>
     <string name="tile_manual">משיכת תפריט ההגדרות המהירות ← עריכה ← גרירת האריח „בקרת רעשים”</string>
     <string name="info_note">האפליקציה מתחברת לאוזניות רק לרגע הפעולה ומשתחררת אחרי כמה שניות, כך שאינה מפריעה לאפליקציית Sound Connect.</string>
-    <string name="log_title">יומן תקשורת (לאבחון תקלות)</string>
+    <string name="log_title">יומן תקשורת</string>
     <string name="copy_log">העתקת היומן</string>
     <string name="log_copied">היומן הועתק</string>
 
@@ -71,4 +71,10 @@
     <string name="update_installing">מתקין…</string>
     <string name="update_error">שגיאה: %1$s</string>
     <string name="update_need_permission">יש לאשר „התקנת אפליקציות לא מוכרות” ולחזור לכאן</string>
+    <string name="row_device">האוזניות שלי</string>
+    <string name="refresh">רענון</string>
+    <string name="mode_desc_nc">חוסם את רעשי הסביבה</string>
+    <string name="mode_desc_ambient">משמיע את קולות הסביבה</string>
+    <string name="mode_desc_off">ביטול רעשים וקול סביבתי כבויים</string>
+    <string name="mode_desc_unknown">הקש על מצב כדי להפעיל אותו</string>
 </resources>

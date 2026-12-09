@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:padding="10dp">
 
     <LinearLayout
         android:id="@+id/w_header"
@@ -13,63 +13,69 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp"
-        android:paddingTop="2dp"
-        android:paddingBottom="6dp">
+        android:paddingBottom="8dp">
         <ImageView
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:src="@drawable/ic_earbud_tile"
-            android:tint="@color/text_primary" />
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:text="@string/app_short"
-            android:textColor="@color/text_primary"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-        <ImageView
-            android:id="@+id/w_link_dot"
-            android:layout_width="6dp"
-            android:layout_height="6dp"
-            android:layout_marginStart="6dp"
-            android:src="@drawable/dot_green"
-            android:visibility="gone" />
-        <TextView
-            android:id="@+id/w_status"
+            android:layout_width="52dp"
+            android:layout_height="26dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/img_earbuds_photo" />
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="8dp"
-            android:gravity="end"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:textColor="@color/text_secondary"
-            android:textSize="11sp" />
+            android:orientation="vertical">
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/app_short"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+                <ImageView
+                    android:id="@+id/w_link_dot"
+                    android:layout_width="6dp"
+                    android:layout_height="6dp"
+                    android:layout_marginStart="6dp"
+                    android:src="@drawable/dot_green"
+                    android:visibility="gone" />
+            </LinearLayout>
+            <TextView
+                android:id="@+id/w_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp" />
+        </LinearLayout>
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:orientation="horizontal">
+        android:background="@drawable/widget_track"
+        android:orientation="horizontal"
+        android:padding="3dp">
         <LinearLayout
             android:id="@+id/b_nc"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginStart="3dp"
-            android:layout_marginEnd="3dp"
             android:background="@drawable/wbtn_idle"
             android:gravity="center"
             android:orientation="vertical"
-            android:padding="4dp">
+            android:padding="3dp">
             <ImageView
                 android:id="@+id/b_nc_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
                 android:src="@drawable/ic_mode_nc" />
             <TextView
                 android:id="@+id/b_nc_label"
@@ -87,16 +93,14 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginStart="3dp"
-            android:layout_marginEnd="3dp"
             android:background="@drawable/wbtn_idle"
             android:gravity="center"
             android:orientation="vertical"
-            android:padding="4dp">
+            android:padding="3dp">
             <ImageView
                 android:id="@+id/b_amb_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
                 android:src="@drawable/ic_mode_ambient" />
             <TextView
                 android:id="@+id/b_amb_label"
@@ -114,16 +118,14 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginStart="3dp"
-            android:layout_marginEnd="3dp"
             android:background="@drawable/wbtn_idle"
             android:gravity="center"
             android:orientation="vertical"
-            android:padding="4dp">
+            android:padding="3dp">
             <ImageView
                 android:id="@+id/b_off_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
                 android:src="@drawable/ic_mode_off" />
             <TextView
                 android:id="@+id/b_off_label"
