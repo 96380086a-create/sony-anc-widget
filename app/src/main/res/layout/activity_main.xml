@@ -469,6 +469,13 @@
                     <TextView style="@style/PageTitle" android:text="@string/nav_menu" />
                 </LinearLayout>
 
+                <LinearLayout android:id="@+id/row_all_settings" style="@style/RowCard">
+                    <LinearLayout style="@style/RowText">
+                        <TextView style="@style/CardTitle" android:text="@string/all_device_settings" />
+                    </LinearLayout>
+                    <ImageView style="@style/Chevron" />
+                </LinearLayout>
+
                 <LinearLayout android:id="@+id/row_device" style="@style/RowCard">
                     <LinearLayout style="@style/RowText">
                         <TextView style="@style/CardTitle" android:text="@string/row_device" />
@@ -549,6 +556,13 @@
                     android:textSize="12sp" />
             </LinearLayout>
         </ScrollView>
+        <!-- ================= Settings screens (pushed) ================= -->
+        <FrameLayout
+            android:id="@+id/page_stack"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/page_light"
+            android:visibility="gone" />
     </FrameLayout>
 
     <!-- ================= Bottom navigation ================= -->

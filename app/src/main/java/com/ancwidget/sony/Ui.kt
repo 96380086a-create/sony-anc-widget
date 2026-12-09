@@ -1,0 +1,308 @@
+package com.ancwidget.sony
+
+import android.content.Context
+import android.graphics.Typeface
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Switch
+import android.widget.TextView
+
+/** What a settings screen can ask of the activity hosting it. */
+interface Host {
+    val ctx: Context
+    fun state(): HeadphoneState
+    fun push(screen: Screen)
+    fun pop()
+    fun exec(action: AncController.Action)
+    fun openEqualizer()
+    fun toast(text: String)
+    val expanded: MutableSet<String>
+    fun refresh()
+}
+
+/** A settings page: a title and a function that fills the body for the current state. */
+class Screen(val title: String, val onShow: ((Host) -> Unit)? = null, val build: Ui.(HeadphoneState) -> Unit)
+
+/** Small builder for settings pages so every screen shares one look. */
+class Ui(val host: Host, val body: LinearLayout) {
+    val ctx: Context get() = host.ctx
+    private val d = ctx.resources.displayMetrics.density
+    fun dp(v: Number) = (v.toFloat() * d).toInt()
+    private fun c(id: Int) = ctx.getColor(id)
+    var interacting = false
+
+    private fun lp(w: Int = ViewGroup.LayoutParams.MATCH_PARENT, h: Int = ViewGroup.LayoutParams.WRAP_CONTENT) =
+        LinearLayout.LayoutParams(w, h)
+
+    private fun tv(text: CharSequence, sp: Float, color: Int, bold: Boolean = false) = TextView(ctx).apply {
+        this.text = text
+        textSize = sp
+        setTextColor(color)
+        if (bold) typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        setLineSpacing(0f, 1.08f)
+    }
+
+    private fun add(v: View, params: LinearLayout.LayoutParams = lp()) { body.addView(v, params) }
+
+    fun spacer(h: Int) = add(View(ctx), lp(h = dp(h)))
+
+    fun paragraph(text: CharSequence, top: Int = 12) =
+        add(tv(text, 15f, c(R.color.ink_soft)).apply { setPadding(dp(20), dp(top), dp(20), 0) })
+
+    fun note(text: CharSequence, top: Int = 10) =
+        add(tv(text, 13f, c(R.color.text_secondary)).apply { setPadding(dp(20), dp(top), dp(20), 0) })
+
+    fun heading(text: CharSequence, top: Int = 20) =
+        add(tv(text, 15f, c(R.color.ink), bold = true).apply { setPadding(dp(20), dp(top), dp(20), dp(4)) })
+
+    fun divider(top: Int = 0, start: Int = 0) {
+        val v = View(ctx).apply { setBackgroundColor(0xFFE3E5E5.toInt()) }
+        add(v, lp(h = dp(1)).apply { topMargin = dp(top); marginStart = dp(start) })
+    }
+
+    fun link(text: String, onClick: () -> Unit) = add(tv(text, 15f, c(R.color.accent)).apply {
+        setPadding(dp(20), dp(12), dp(20), dp(6))
+        paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
+        setOnClickListener { onClick() }
+    })
+
+    fun image(res: Int, heightDp: Int = 150) = add(ImageView(ctx).apply {
+        setImageResource(res)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        setPadding(dp(16), dp(8), dp(16), dp(4))
+    }, lp(h = dp(heightDp)))
+
+    fun loading(text: String) = add(tv(text, 14f, c(R.color.text_secondary)).apply {
+        gravity = Gravity.CENTER
+        setPadding(dp(20), dp(24), dp(20), dp(24))
+    })
+
+    /** Collapsible category header (blue icon + title + chevron), with its rows when open. */
+    fun section(key: String, icon: Int, title: String, open: Boolean = key in host.expanded, rows: Ui.() -> Unit) {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = ctx.getDrawable(android.R.drawable.list_selector_background)
+            setOnClickListener {
+                if (key in host.expanded) host.expanded.remove(key) else host.expanded.add(key)
+                host.refresh()
+            }
+        }
+        row.addView(ImageView(ctx).apply { setImageResource(icon); setColorFilter(c(R.color.accent)) }, LinearLayout.LayoutParams(dp(20), dp(20)))
+        row.addView(tv(title, 15f, c(R.color.accent)).apply { setPadding(dp(12), 0, dp(8), 0) },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_chevron_down)
+            setColorFilter(c(R.color.accent))
+            rotation = if (open) 180f else 0f
+        }, LinearLayout.LayoutParams(dp(16), dp(16)))
+        add(row)
+        if (open) rows()
+        divider()
+    }
+
+    /** Settings row: title, current value underneath, chevron. */
+    fun row(title: String, value: String? = null, onClick: (() -> Unit)? = null) {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(10), dp(14), dp(10))
+            minimumHeight = dp(52)
+            if (onClick != null) {
+                background = ctx.getDrawable(android.R.drawable.list_selector_background)
+                setOnClickListener { onClick() }
+            }
+        }
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(tv(title, 15f, c(R.color.ink)))
+        if (!value.isNullOrEmpty()) col.addView(tv(value, 13f, c(R.color.text_secondary)).apply { setPadding(0, dp(2), 0, 0) })
+        row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (onClick != null) row.addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_chevron_end)
+            setColorFilter(c(R.color.text_secondary))
+        }, LinearLayout.LayoutParams(dp(16), dp(16)))
+        add(row)
+    }
+
+    /** Grey rounded box with a title and a switch, used at the top of on/off screens. */
+    fun toggleBox(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = ctx.getDrawable(R.drawable.toggle_box_bg)
+            setPadding(dp(16), dp(12), dp(12), dp(12))
+        }
+        box.addView(tv(title, 15f, c(R.color.ink), bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val sw = Switch(ctx)
+        sw.isChecked = checked
+        sw.setOnCheckedChangeListener { _, v -> onChange(v) }
+        box.setOnClickListener { sw.toggle() }
+        box.addView(sw)
+        add(box, lp().apply { setMargins(dp(14), dp(10), dp(14), dp(4)) })
+    }
+
+    /** Radio option with optional description. */
+    fun radio(title: String, desc: String? = null, selected: Boolean, onClick: () -> Unit) {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(18), dp(10), dp(20), dp(10))
+            background = ctx.getDrawable(android.R.drawable.list_selector_background)
+            setOnClickListener { onClick() }
+        }
+        row.addView(View(ctx).apply { setBackgroundResource(if (selected) R.drawable.radio_on else R.drawable.radio_off) },
+            LinearLayout.LayoutParams(dp(20), dp(20)).apply { topMargin = dp(1) })
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, 0, 0) }
+        col.addView(tv(title, 15f, c(R.color.ink)))
+        if (!desc.isNullOrEmpty()) col.addView(tv(desc, 13f, c(R.color.ink_soft)).apply { setPadding(0, dp(3), 0, 0) })
+        row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        add(row)
+    }
+
+    fun check(title: String, checked: Boolean, onClick: () -> Unit) {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(10), dp(20), dp(10))
+            background = ctx.getDrawable(android.R.drawable.list_selector_background)
+            setOnClickListener { onClick() }
+        }
+        row.addView(View(ctx).apply { setBackgroundResource(if (checked) R.drawable.check_on else R.drawable.check_off) },
+            LinearLayout.LayoutParams(dp(18), dp(18)))
+        row.addView(tv(title, 15f, c(R.color.ink)).apply { setPadding(dp(16), 0, 0, 0) })
+        add(row)
+    }
+
+    /** Gesture explanation row: grey tile with dots, gesture name, what it does. */
+    fun gesture(icon: Int, name: String, action: String, red: Boolean = false) {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        val tile = FrameLayout(ctx).apply { background = ctx.getDrawable(R.drawable.gesture_bg) }
+        tile.addView(ImageView(ctx).apply {
+            setImageResource(icon)
+            setColorFilter(if (red) 0xFFE53935.toInt() else c(R.color.ink))
+        }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+        row.addView(tile, LinearLayout.LayoutParams(dp(34), dp(34)))
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
+        col.addView(tv(name, 15f, c(R.color.ink)))
+        col.addView(tv(action, 13f, c(R.color.ink_soft)))
+        row.addView(col)
+        add(row)
+    }
+
+    /** Two tabs (e.g. Left / Right) with an underline under the selected one. */
+    fun tabs(labels: List<Pair<String, Int>>, selected: Int, onSelect: (Int) -> Unit) {
+        val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        labels.forEachIndexed { i, (label, badge) ->
+            val t = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(0, dp(10), 0, dp(10))
+                if (i == selected) background = ctx.getDrawable(R.drawable.tab_underline)
+                setOnClickListener { onSelect(i) }
+            }
+            t.addView(TextView(ctx).apply {
+                text = if (badge == 0) "L" else "R"
+                textSize = 9f
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(if (badge == 0) 0xFFFFFFFF.toInt() else 0xFFFFFFFF.toInt())
+                setBackgroundResource(if (badge == 0) R.drawable.badge_dark else R.drawable.badge_r)
+            }, LinearLayout.LayoutParams(dp(14), dp(14)))
+            t.addView(tv(label, 15f, c(if (i == selected) R.color.ink else R.color.text_secondary)).apply { setPadding(dp(8), 0, 0, 0) })
+            bar.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        add(bar, lp().apply { setMargins(dp(12), dp(4), dp(12), 0) })
+        divider()
+    }
+
+    /** Discrete slider with value labels under it (e.g. -2 .. +2). */
+    fun steps(min: Int, max: Int, value: Int, onChange: (Int) -> Unit) {
+        val sb = SeekBar(ctx).apply {
+            this.max = max - min
+            progress = (value - min).coerceIn(0, max - min)
+            progressDrawable = ctx.getDrawable(R.drawable.seek_track)
+            thumb = ctx.getDrawable(R.drawable.seek_thumb)
+            splitTrack = false
+            setPadding(dp(30), dp(8), dp(30), dp(8))
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {}
+                override fun onStartTrackingTouch(s: SeekBar) { interacting = true }
+                override fun onStopTrackingTouch(s: SeekBar) { interacting = false; onChange(s.progress + min) }
+            })
+        }
+        add(sb, lp().apply { topMargin = dp(8) })
+        val labels = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setPadding(dp(18), 0, dp(18), 0)
+        }
+        for (v in min..max) labels.addView(tv(if (v > 0) "+$v" else "$v", 13f, c(R.color.ink_soft)).apply {
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        add(labels)
+    }
+
+    fun button(text: String, onClick: () -> Unit) = add(TextView(ctx).apply {
+        this.text = text
+        textSize = 15f
+        gravity = Gravity.CENTER
+        setTextColor(0xFFFFFFFF.toInt())
+        background = ctx.getDrawable(R.drawable.btn_filled)
+        setPadding(dp(16), dp(10), dp(16), dp(10))
+        setOnClickListener { onClick() }
+    }, lp().apply { setMargins(dp(40), dp(18), dp(40), dp(4)) })
+
+    companion object {
+        /** Builds the page chrome (back arrow + title) around a scrolling body. */
+        fun page(host: Host, title: String, onBack: () -> Unit): Pair<View, LinearLayout> {
+            val ctx = host.ctx
+            val d = ctx.resources.displayMetrics.density
+            fun dp(v: Int) = (v * d).toInt()
+            val root = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(ctx.getColor(R.color.page_light))
+            }
+            val bar = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(6), 0, dp(12), 0)
+            }
+            bar.addView(ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_back)
+                setColorFilter(ctx.getColor(R.color.ink_soft))
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = ctx.getDrawable(android.R.drawable.list_selector_background)
+                setOnClickListener { onBack() }
+            }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            bar.addView(TextView(ctx).apply {
+                text = title
+                textSize = 17f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(ctx.getColor(R.color.ink))
+                setPadding(dp(12), 0, 0, 0)
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
+            val scroll = ScrollView(ctx).apply { isFillViewport = true }
+            val body = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 0, 0, dp(24))
+            }
+            scroll.addView(body)
+            root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            return root to body
+        }
+    }
+}

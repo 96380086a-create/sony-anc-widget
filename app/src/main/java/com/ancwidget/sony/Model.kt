@@ -74,6 +74,9 @@ data class HeadphoneState(
     val codec: Int = -1,
     val dseeType: Int = -1,
     val dseeShown: Boolean = false,
+    /** Device settings read from the headphones (key -> raw value). Missing key = not supported / unknown. */
+    val settings: Map<String, Int> = emptyMap(),
+    val fwVersion: String? = null,
 )
 
 object StateStore {
@@ -110,6 +113,8 @@ object StateStore {
             codec = p.getInt("codec", -1),
             dseeType = p.getInt("dseeType", -1),
             dseeShown = p.getBoolean("dseeShown", false),
+            settings = decodeSettings(p.getString("settings", null)),
+            fwVersion = p.getString("fwVersion", null),
         )
         cached = s
         return s
@@ -143,9 +148,43 @@ object StateStore {
             .putInt("codec", s.codec)
             .putInt("dseeType", s.dseeType)
             .putBoolean("dseeShown", s.dseeShown)
+            .putString("settings", s.settings.entries.joinToString(";") { "${it.key}=${it.value}" })
+            .putString("fwVersion", s.fwVersion)
             .apply()
         return s
     }
+}
+
+private fun decodeSettings(v: String?): Map<String, Int> =
+    v?.split(";")?.mapNotNull { e ->
+        val i = e.indexOf('=')
+        if (i <= 0) null else e.substring(0, i) to (e.substring(i + 1).toIntOrNull() ?: return@mapNotNull null)
+    }?.toMap() ?: emptyMap()
+
+/** Keys of the device settings map, and helpers for Sony's on/off encoding (ON = 0x00, OFF = 0x01). */
+object S {
+    const val DSEE = "dsee"
+    const val CONN_PRIOR = "connPrior"
+    const val TOUCH_L = "touchL"
+    const val TOUCH_R = "touchR"
+    const val NC_TOGGLE = "ncToggle"
+    const val HEAD_GESTURE = "headGesture"
+    const val AUTO_PAUSE = "autoPause"
+    const val VOICE_ASSIST = "voiceAssist"
+    const val BATTERY_SAFE = "batterySafe"
+    const val CARING_CHARGE = "caringCharge"
+    const val AUTO_OFF = "autoOff"
+    const val AUTO_OFF_LAST = "autoOffLast"
+    const val SELF_VOICE = "selfVoice"
+    const val SELF_VOICE_VOL = "selfVoiceVol"
+    const val CALL_VOL = "callVol"
+    const val VG_ON = "vgOn"
+    const val VG_VOL = "vgVol"
+    const val SRC_SWITCH = "srcSwitch"
+    const val ON = 0x00
+    const val OFF = 0x01
+    fun isOn(v: Int?) = v == ON
+    fun onOff(b: Boolean) = if (b) ON else OFF
 }
 
 private fun decodeBands(v: String?): List<Int>? =

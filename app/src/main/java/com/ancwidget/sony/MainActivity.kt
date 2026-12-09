@@ -25,7 +25,7 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 
-class MainActivity : Activity() {
+class MainActivity : Activity(), Host {
 
     private enum class Page { DEVICE, EQ, MENU }
 
@@ -62,6 +62,48 @@ class MainActivity : Activity() {
     private var pendingRelease: Updater.Release? = null
     private var ambientExpanded = false
     private var page = Page.DEVICE
+    private var baseTab = Page.DEVICE
+
+    // ---- settings screen stack (Host)
+    private class Entry(val screen: Screen, val root: View, val ui: Ui)
+    private val stack = ArrayList<Entry>()
+    override val ctx get() = this
+    override val expanded = mutableSetOf("sound")
+    override fun state() = StateStore.get(this)
+    override fun exec(action: AncController.Action) = AncController.execute(this, action)
+    override fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    override fun refresh() = renderStack()
+
+    override fun push(screen: Screen) {
+        val (root, body) = Ui.page(this, screen.title) { pop() }
+        val e = Entry(screen, root, Ui(this, body))
+        stack.add(e)
+        val host = findViewById<android.widget.FrameLayout>(R.id.page_stack)
+        host.removeAllViews()
+        host.addView(root)
+        renderStack()
+        updateVisibility()
+        screen.onShow?.invoke(this)
+    }
+
+    override fun pop() {
+        if (stack.isEmpty()) return
+        stack.removeAt(stack.size - 1)
+        val host = findViewById<android.widget.FrameLayout>(R.id.page_stack)
+        host.removeAllViews()
+        stack.lastOrNull()?.let { host.addView(it.root) }
+        renderStack()
+        updateVisibility()
+    }
+
+    private fun renderStack() {
+        val e = stack.lastOrNull() ?: return
+        if (e.ui.interacting) return
+        e.ui.body.removeAllViews()
+        e.screen.build(e.ui, StateStore.get(this))
+    }
+
+    override fun openEqualizer() = openEqualizerPage()
     private var eqIndex = 0
     private var eqEditing = false
 
@@ -126,7 +168,7 @@ class MainActivity : Activity() {
         }
 
         // --- Equalizer card + listening mode
-        val openEq = View.OnClickListener { openEqualizer() }
+        val openEq = View.OnClickListener { openEqualizerPage() }
         listOf(R.id.eq_card, R.id.eq_header, R.id.eq_pill).forEach { findViewById<View>(it).setOnClickListener(openEq) }
         findViewById<View>(R.id.lm_standard).setOnClickListener { AncController.execute(this, AncController.Action.SetBgm(false)) }
         findViewById<View>(R.id.lm_bgm).setOnClickListener { AncController.execute(this, AncController.Action.SetBgm(true)) }
@@ -139,7 +181,7 @@ class MainActivity : Activity() {
 
         // --- Equalizer page
         buildDots()
-        findViewById<View>(R.id.eq_back).setOnClickListener { showPage(Page.DEVICE) }
+        findViewById<View>(R.id.eq_back).setOnClickListener { showPage(baseTab) }
         findViewById<View>(R.id.eq_prev).setOnClickListener { stepPreset(-1) }
         findViewById<View>(R.id.eq_next).setOnClickListener { stepPreset(1) }
         eqChart.onSwipe = { stepPreset(it) }
@@ -153,6 +195,8 @@ class MainActivity : Activity() {
 
         // --- Menu page
         findViewById<View>(R.id.row_device).setOnClickListener { chooseDevice() }
+        findViewById<View>(R.id.row_all_settings).setOnClickListener { push(Screens.allSettings()) }
+        findViewById<View>(R.id.listening_header).setOnClickListener { push(Screens.listening()) }
         findViewById<View>(R.id.row_widget).setOnClickListener { pinWidget() }
         findViewById<View>(R.id.row_tile).setOnClickListener { addTile() }
         findViewById<View>(R.id.row_log).setOnClickListener {
@@ -169,8 +213,8 @@ class MainActivity : Activity() {
         setupUpdater()
 
         // --- Bottom navigation
-        findViewById<View>(R.id.nav_device).setOnClickListener { showPage(Page.DEVICE) }
-        findViewById<View>(R.id.nav_menu).setOnClickListener { showPage(Page.MENU) }
+        findViewById<View>(R.id.nav_device).setOnClickListener { selectTab(Page.DEVICE) }
+        findViewById<View>(R.id.nav_menu).setOnClickListener { selectTab(Page.MENU) }
         showPage(Page.DEVICE)
 
         requestNeededPermissions()
@@ -197,11 +241,26 @@ class MainActivity : Activity() {
 
     private fun showPage(p: Page) {
         page = p
+        if (p != Page.EQ) baseTab = p
         if (p != Page.EQ && eqEditing) eqEditing = false
-        findViewById<View>(R.id.page_device).visibility = if (p == Page.DEVICE) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.page_eq).visibility = if (p == Page.EQ) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.page_menu).visibility = if (p == Page.MENU) View.VISIBLE else View.GONE
-        val deviceTab = p != Page.MENU
+        updateVisibility()
+    }
+
+    private fun selectTab(p: Page) {
+        stack.clear()
+        findViewById<android.widget.FrameLayout>(R.id.page_stack).removeAllViews()
+        showPage(p)
+    }
+
+    private fun updateVisibility() {
+        val p = page
+        val showEq = p == Page.EQ
+        val showStack = !showEq && stack.isNotEmpty()
+        findViewById<View>(R.id.page_device).visibility = if (!showEq && !showStack && p == Page.DEVICE) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.page_menu).visibility = if (!showEq && !showStack && p == Page.MENU) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.page_eq).visibility = if (showEq) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.page_stack).visibility = if (showStack) View.VISIBLE else View.GONE
+        val deviceTab = baseTab != Page.MENU
         for ((id, on) in listOf(R.id.nav_device_icon to deviceTab, R.id.nav_menu_icon to !deviceTab)) {
             val icon = findViewById<ImageView>(id)
             icon.setBackgroundResource(if (on) R.drawable.nav_pill else R.drawable.nav_pill_off)
@@ -211,26 +270,29 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION")
         val flags = window.decorView.systemUiVisibility
         @Suppress("DEPRECATION")
-        window.decorView.systemUiVisibility = if (p == Page.EQ)
+        val light = showEq || showStack
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = if (light)
             flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         else flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
         @Suppress("DEPRECATION")
-        window.statusBarColor = getColor(if (p == Page.EQ) R.color.page_light else R.color.bg)
+        window.statusBarColor = getColor(if (light) R.color.page_light else R.color.bg)
     }
 
     @Deprecated("Deprecated in Java")
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (page != Page.DEVICE) {
-            showPage(Page.DEVICE)
-            return
+        when {
+            page == Page.EQ -> showPage(baseTab)
+            stack.isNotEmpty() -> pop()
+            page != Page.DEVICE -> showPage(Page.DEVICE)
+            else -> super.onBackPressed()
         }
-        super.onBackPressed()
     }
 
     // ---------------------------------------------------------------- equalizer
 
-    private fun openEqualizer() {
+    private fun openEqualizerPage() {
         val st = StateStore.get(this)
         eqIndex = EqPresets.indexOf(if (st.eqPreset < 0) 0 else st.eqPreset)
         showPage(Page.EQ)
@@ -306,15 +368,17 @@ class MainActivity : Activity() {
 
     private fun showMoreMenu(anchor: View) {
         val pm = PopupMenu(this, anchor)
-        pm.menu.add(0, 1, 0, R.string.refresh)
+        pm.menu.add(0, 4, 0, R.string.all_device_settings)
+        pm.menu.add(0, 1, 1, R.string.refresh)
         pm.menu.add(0, 2, 1, R.string.choose_device)
         pm.menu.add(0, 3, 2, R.string.check_update)
         pm.setOnMenuItemClickListener {
             when (it.itemId) {
+                4 -> push(Screens.allSettings())
                 1 -> AncController.execute(this, AncController.Action.Refresh)
                 2 -> chooseDevice()
                 3 -> {
-                    showPage(Page.MENU)
+                    selectTab(Page.MENU)
                     findViewById<View>(R.id.row_update).performClick()
                 }
             }
@@ -542,6 +606,7 @@ class MainActivity : Activity() {
         } else errorText.visibility = View.GONE
 
         if (page == Page.EQ) renderEq(st)
+        if (stack.isNotEmpty()) renderStack()
         if (logBody.visibility == View.VISIBLE) logText.text = Log.dump()
         binding = false
     }

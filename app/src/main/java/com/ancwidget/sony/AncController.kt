@@ -29,6 +29,9 @@ object AncController {
         data class SetEqBands(val code: Int, val bands: List<Int>) : Action()
         data class SetBgm(val on: Boolean) : Action()
         object PowerOff : Action()
+        object LoadSettings : Action()
+        data class SetSetting(val key: String, val value: Int) : Action()
+        data class SetBgmRoom(val room: Int) : Action()
     }
 
     private const val LINGER_MS = 6_000L
@@ -91,6 +94,8 @@ object AncController {
                 it.copy(eqPreset = a.code, eqBands = a.bands, customBands = it.customBands + (a.code to a.bands))
             }
             is Action.SetBgm -> publish { it.copy(bgmOn = a.on) }
+            is Action.SetBgmRoom -> publish { it.copy(bgmRoom = a.room) }
+            is Action.SetSetting -> publish { it.copy(settings = it.settings + (a.key to a.value)) }
             else -> Unit
         }
         val finalAction = action
@@ -133,6 +138,15 @@ object AncController {
                         val room = currentState().bgmRoom
                         s.send(byteArrayOf(SonyProtocol.AUDIO_SET_PARAM.toByte(), bgmType.toByte(),
                             (if (action.on) 0x00 else 0x01).toByte(), room.toByte()))
+                    }
+                }
+                Action.LoadSettings -> loadSettings(s)
+                is Action.SetSetting -> applySetting(s, action.key, action.value)
+                is Action.SetBgmRoom -> {
+                    if (bgmType >= 0) {
+                        val on = currentState().bgmOn
+                        s.send(byteArrayOf(SonyProtocol.AUDIO_SET_PARAM.toByte(), bgmType.toByte(),
+                            (if (on) 0x00 else 0x01).toByte(), action.room.toByte()))
                     }
                 }
                 Action.PowerOff -> {
@@ -267,21 +281,31 @@ object AncController {
         }
     }
 
-    private fun onPayload(p: ByteArray) {
+    private fun onPayload(type: Int, p: ByteArray) {
         val code = p[0].toInt() and 0xFF
+        if (type == SonyProtocol.TYPE_COMMAND_2) {
+            parseT2(p)
+            return
+        }
         when (code) {
             SonyProtocol.NCASM_RET_PARAM, SonyProtocol.NCASM_NTFY_PARAM -> parseAsm(p)
             SonyProtocol.POWER_RET_STATUS, SonyProtocol.POWER_NTFY_STATUS -> parseBattery(p)
             SonyProtocol.EQEBB_RET_PARAM, SonyProtocol.EQEBB_NTFY_PARAM -> parseEq(p)
             SonyProtocol.AUDIO_RET_PARAM, SonyProtocol.AUDIO_NTFY_PARAM -> parseAudio(p)
             SonyProtocol.COMMON_RET_STATUS, SonyProtocol.COMMON_NTFY_STATUS -> parseCommonStatus(p)
+            0xF7, 0xF9 -> parseSystem(p)
+            0x27, 0x29 -> parsePowerParam(p)
+            0x05 -> parseDeviceInfo(p)
         }
     }
 
     private fun parseAsm(p: ByteArray) {
         if (p.size < 6) return
         val type = p[1].toInt() and 0xFF
-        if (type == SonyProtocol.ASM_BUTTON) return
+        if (type == SonyProtocol.ASM_BUTTON) {
+            if (p.size >= 3) putSetting(S.NC_TOGGLE to (p[2].toInt() and 0xFF))
+            return
+        }
         val u = IntArray(p.size) { p[it].toInt() and 0xFF }
         val noNc = type == SonyProtocol.ASM_SEAMLESS || type == SonyProtocol.ASM_ON_OFF
         val na = type == SonyProtocol.ASM_DUAL_NC_MODE_SWITCH_NA
@@ -327,10 +351,112 @@ object AncController {
     }
 
     private fun parseAudio(p: ByteArray) {
-        if (p.size < 4) return
+        if (p.size < 3) return
         val u = IntArray(p.size) { p[it].toInt() and 0xFF }
+        if (u[1] == 0x00) { putSetting(S.CONN_PRIOR to u[2]); return }
+        if (u[1] == 0x01) { putSetting(S.DSEE to u[2]); return }
         if (u[1] != SonyProtocol.AUDIO_BGM && u[1] != SonyProtocol.AUDIO_BGM_AND_ERRORCODE) return
+        if (p.size < 4) return
         publish { it.copy(bgmSupported = true, bgmOn = u[2] == 0x00, bgmRoom = u[3].coerceIn(0, 2)) }
+    }
+
+    private fun putSetting(vararg kv: Pair<String, Int>) {
+        publish { it.copy(settings = it.settings + kv) }
+    }
+
+    private fun parseSystem(p: ByteArray) {
+        if (p.size < 3) return
+        val u = IntArray(p.size) { p[it].toInt() and 0xFF }
+        when (u[1]) {
+            0x01 -> putSetting(S.AUTO_PAUSE to u[2])
+            0x03 -> if (p.size >= 5 && u[2] >= 2) putSetting(S.TOUCH_L to u[3], S.TOUCH_R to u[4])
+            0x04 -> putSetting(S.VOICE_ASSIST to u[2])
+            0x08 -> if (p.size >= 5) putSetting(S.SELF_VOICE to u[2], S.SELF_VOICE_VOL to u[3], S.CALL_VOL to u[4])
+            0x0F -> putSetting(S.HEAD_GESTURE to u[2])
+        }
+    }
+
+    private fun parsePowerParam(p: ByteArray) {
+        if (p.size < 3) return
+        val u = IntArray(p.size) { p[it].toInt() and 0xFF }
+        when (u[1]) {
+            0x05 -> putSetting(S.AUTO_OFF to u[2], S.AUTO_OFF_LAST to (if (p.size >= 4) u[3] else u[2]))
+            0x0B -> putSetting(S.BATTERY_SAFE to u[2])
+            0x0C -> putSetting(S.CARING_CHARGE to u[2])
+        }
+    }
+
+    private fun parseDeviceInfo(p: ByteArray) {
+        if (p.size < 4 || (p[1].toInt() and 0xFF) != 0x02) return
+        val len = p[2].toInt() and 0xFF
+        val end = (3 + len).coerceAtMost(p.size)
+        val v = String(p, 3, end - 3, Charsets.US_ASCII).trim()
+        if (v.isNotEmpty()) publish { it.copy(fwVersion = v) }
+    }
+
+    private fun parseT2(p: ByteArray) {
+        if (p.size < 3) return
+        val u = IntArray(p.size) { p[it].toInt() and 0xFF }
+        when (u[0]) {
+            0x47, 0x49 -> when (u[1]) {
+                0x00, 0x01, 0x02, 0x03 -> putSetting(S.VG_ON to u[2])
+                0x20, 0x21 -> putSetting(S.VG_VOL to p[2].toInt()) // signed
+            }
+            0x37, 0x39 -> if (u[1] == 0x01) putSetting(S.SRC_SWITCH to u[2])
+        }
+    }
+
+    private var vgType = 0x01
+
+    /** Reads every device setting the headphones answer to. Unsupported ones simply stay unknown. */
+    private fun loadSettings(s: SonySession) {
+        fun q(vararg b: Int, reply: Int, t: Int = SonyProtocol.TYPE_COMMAND_1) =
+            s.request(ByteArray(b.size) { b[it].toByte() }, reply, 600, t)
+        q(0x04, 0x02, reply = 0x05)
+        q(0xE6, 0x01, reply = 0xE7)
+        q(0xE6, 0x00, reply = 0xE7)
+        q(0xF6, 0x03, reply = 0xF7)
+        q(0x66, 0x30, reply = 0x67)
+        q(0xF6, 0x0F, reply = 0xF7)
+        q(0xF6, 0x01, reply = 0xF7)
+        q(0xF6, 0x04, reply = 0xF7)
+        q(0x26, 0x0B, reply = 0x27)
+        q(0x26, 0x0C, reply = 0x27)
+        q(0x26, 0x05, reply = 0x27)
+        q(0xF6, 0x08, reply = 0xF7)
+        if (bgmType >= 0) q(0xE6, bgmType, reply = 0xE7)
+        val t2 = SonyProtocol.TYPE_COMMAND_2
+        for (t in listOf(0x01, 0x02, 0x00, 0x03)) {
+            if (q(0x46, t, reply = 0x47, t = t2) != null) { vgType = t; break }
+        }
+        q(0x46, 0x20, reply = 0x47, t = t2)
+        q(0x36, 0x01, reply = 0x37, t = t2)
+        Log.d("settings: " + currentState().settings)
+    }
+
+    private fun applySetting(s: SonySession, key: String, v: Int) {
+        val st = currentState().settings
+        fun b(vararg x: Int) = ByteArray(x.size) { x[it].toByte() }
+        when (key) {
+            S.DSEE -> s.send(b(0xE8, 0x01, v))
+            S.CONN_PRIOR -> s.send(b(0xE8, 0x00, v))
+            S.TOUCH_L -> s.send(b(0xF8, 0x03, 0x02, v, st[S.TOUCH_R] ?: 0x20))
+            S.TOUCH_R -> s.send(b(0xF8, 0x03, 0x02, st[S.TOUCH_L] ?: 0x35, v))
+            S.NC_TOGGLE -> s.send(b(0x68, 0x30, v))
+            S.HEAD_GESTURE -> s.send(b(0xF8, 0x0F, v))
+            S.AUTO_PAUSE -> s.send(b(0xF8, 0x01, v))
+            S.VOICE_ASSIST -> s.send(b(0xF8, 0x04, v))
+            S.BATTERY_SAFE -> s.send(b(0x28, 0x0B, v, 0x00))
+            S.CARING_CHARGE -> s.send(b(0x28, 0x0C, v))
+            S.AUTO_OFF -> {
+                val last = if (v == 0x11) (st[S.AUTO_OFF_LAST] ?: 0x10) else v
+                s.send(b(0x28, 0x05, v, last))
+            }
+            S.SELF_VOICE -> s.send(b(0xF8, 0x08, v, st[S.SELF_VOICE_VOL] ?: 0, st[S.CALL_VOL] ?: 0))
+            S.VG_ON -> s.send(b(0x48, vgType, v), SonyProtocol.TYPE_COMMAND_2)
+            S.VG_VOL -> s.send(b(0x48, 0x20, v and 0xFF, 0x00), SonyProtocol.TYPE_COMMAND_2)
+            S.SRC_SWITCH -> s.send(b(0x38, 0x01, v), SonyProtocol.TYPE_COMMAND_2)
+        }
     }
 
     private fun parseCommonStatus(p: ByteArray) {

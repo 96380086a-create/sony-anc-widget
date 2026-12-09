@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 /** One RFCOMM connection to the headphones. All public methods are blocking. */
 class SonySession(
     private val device: BluetoothDevice,
-    private val onPayload: (ByteArray) -> Unit,
+    private val onPayload: (Int, ByteArray) -> Unit,
     private val onClosed: () -> Unit,
 ) {
     companion object {
@@ -32,6 +32,7 @@ class SonySession(
     private val acks = LinkedBlockingQueue<Int>()
 
     @Volatile private var waitingCode = -1
+    @Volatile private var waitingType = SonyProtocol.TYPE_COMMAND_1
     private val waitQueue = LinkedBlockingQueue<ByteArray>()
     @Volatile var isOpen = false
         private set
@@ -116,10 +117,10 @@ class SonySession(
         // Acknowledge every command we receive
         writeRaw(SonyProtocol.encode(SonyProtocol.TYPE_ACK, 1 - f.seq, ByteArray(0)))
         if (f.payload.isEmpty()) return
-        Log.d("<< ${SonyProtocol.hex(f.payload)}")
-        if (f.type == SonyProtocol.TYPE_COMMAND_1) {
-            if ((f.payload[0].toInt() and 0xFF) == waitingCode) waitQueue.offer(f.payload)
-            try { onPayload(f.payload) } catch (t: Throwable) { Log.d("parse error: $t") }
+        Log.d((if (f.type == SonyProtocol.TYPE_COMMAND_2) "<<2 " else "<< ") + SonyProtocol.hex(f.payload))
+        if (f.type == SonyProtocol.TYPE_COMMAND_1 || f.type == SonyProtocol.TYPE_COMMAND_2) {
+            if (f.type == waitingType && (f.payload[0].toInt() and 0xFF) == waitingCode) waitQueue.offer(f.payload)
+            try { onPayload(f.type, f.payload) } catch (t: Throwable) { Log.d("parse error: $t") }
         }
     }
 
@@ -140,17 +141,21 @@ class SonySession(
         acks.clear()
         val s: Int
         synchronized(writeLock) { s = seq; seq = 1 - seq }
-        Log.d(">> ${SonyProtocol.hex(payload)}")
+        Log.d((if (type == SonyProtocol.TYPE_COMMAND_2) ">>2 " else ">> ") + SonyProtocol.hex(payload))
         writeRaw(SonyProtocol.encode(type, s, payload))
         acks.poll(ACK_TIMEOUT_MS, TimeUnit.MILLISECONDS)
     }
 
     /** Sends a request and waits for the reply whose first byte is [replyCode]. */
-    fun request(payload: ByteArray, replyCode: Int, timeoutMs: Long = 1500): ByteArray? {
+    fun request(
+        payload: ByteArray, replyCode: Int, timeoutMs: Long = 1500,
+        type: Int = SonyProtocol.TYPE_COMMAND_1,
+    ): ByteArray? {
         waitQueue.clear()
+        waitingType = type
         waitingCode = replyCode
         try {
-            send(payload)
+            send(payload, type)
             return waitQueue.poll(timeoutMs, TimeUnit.MILLISECONDS)
         } finally {
             waitingCode = -1
