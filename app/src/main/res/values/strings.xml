@@ -60,4 +60,15 @@
     <string name="err_connect">אין חיבור לאוזניות – ודא שהן מחוץ למארז ומחוברות</string>
     <string name="cd_earbuds">איור אוזניות</string>
     <string name="cd_choose">בחירת מכשיר</string>
+    <string name="section_update">עדכון גרסה</string>
+    <string name="version_current">גרסה מותקנת: %1$s</string>
+    <string name="check_update">בדיקת עדכונים</string>
+    <string name="update_checking">בודק ב־GitHub…</string>
+    <string name="update_none">יש לך את הגרסה האחרונה</string>
+    <string name="update_available">גרסה חדשה זמינה: %1$s</string>
+    <string name="update_install">עדכון עכשיו</string>
+    <string name="update_downloading">מוריד… %1$d%%</string>
+    <string name="update_installing">מתקין…</string>
+    <string name="update_error">שגיאה: %1$s</string>
+    <string name="update_need_permission">יש לאשר „התקנת אפליקציות לא מוכרות” ולחזור לכאן</string>
 </resources>

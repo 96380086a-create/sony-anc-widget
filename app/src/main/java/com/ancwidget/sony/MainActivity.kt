@@ -110,7 +110,60 @@ class MainActivity : Activity() {
             Toast.makeText(this, R.string.log_copied, Toast.LENGTH_SHORT).show()
         }
 
+        setupUpdater()
         requestNeededPermissions()
+    }
+
+    private var pendingRelease: Updater.Release? = null
+
+    private fun setupUpdater() {
+        val versionText = findViewById<TextView>(R.id.version_text)
+        val status = findViewById<TextView>(R.id.update_status)
+        val button = findViewById<TextView>(R.id.btn_update)
+        val progress = findViewById<ProgressBar>(R.id.update_progress)
+        versionText.text = getString(R.string.version_current, Updater.currentVersionName(this))
+
+        fun showStatus(text: String) { status.visibility = View.VISIBLE; status.text = text }
+
+        button.setOnClickListener {
+            val release = pendingRelease
+            if (release == null) {
+                button.isEnabled = false
+                showStatus(getString(R.string.update_checking))
+                Updater.check { r, err ->
+                    button.isEnabled = true
+                    when {
+                        err != null -> showStatus(getString(R.string.update_error, err))
+                        r != null && r.versionCode > Updater.currentVersionCode(this) -> {
+                            pendingRelease = r
+                            showStatus(getString(R.string.update_available, r.name))
+                            button.setText(R.string.update_install)
+                        }
+                        else -> showStatus(getString(R.string.update_none))
+                    }
+                }
+            } else {
+                if (!Updater.canInstall(this)) {
+                    showStatus(getString(R.string.update_need_permission))
+                    Updater.openInstallPermissionSettings(this)
+                    return@setOnClickListener
+                }
+                button.isEnabled = false
+                progress.visibility = View.VISIBLE
+                progress.progress = 0
+                Updater.downloadAndInstall(this, release) { pct, err ->
+                    when {
+                        pct < 0 -> {
+                            button.isEnabled = true
+                            progress.visibility = View.GONE
+                            showStatus(getString(R.string.update_error, err ?: ""))
+                        }
+                        pct >= 100 -> { progress.progress = 100; showStatus(getString(R.string.update_installing)) }
+                        else -> { progress.progress = pct; showStatus(getString(R.string.update_downloading, pct)) }
+                    }
+                }
+            }
+        }
     }
 
     override fun onResume() {

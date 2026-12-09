@@ -21,6 +21,27 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Bundle NetFree certificate
+        run: |
+          mkdir -p app/src/main/res/raw
+          ok=0
+          for u in http://netfree.link/netfree-ca.crt https://netfree.link/netfree-ca.crt; do
+            if curl -fsSL --max-time 30 -o /tmp/nf.crt "$u"; then
+              if openssl x509 -in /tmp/nf.crt -noout 2>/dev/null; then
+                openssl x509 -in /tmp/nf.crt -out app/src/main/res/raw/netfree_ca.pem; ok=1; break
+              elif openssl x509 -inform der -in /tmp/nf.crt -noout 2>/dev/null; then
+                openssl x509 -inform der -in /tmp/nf.crt -out app/src/main/res/raw/netfree_ca.pem; ok=1; break
+              fi
+            fi
+          done
+          if [ "$ok" = 1 ]; then
+            openssl x509 -in app/src/main/res/raw/netfree_ca.pem -noout -subject -enddate
+            sed -i 's#<certificates src="user" />#<certificates src="user" />\n            <certificates src="@raw/netfree_ca" />#' app/src/main/res/xml/network_security_config.xml
+            cat app/src/main/res/xml/network_security_config.xml
+          else
+            echo "::warning::NetFree certificate could not be downloaded; relying on the user-installed certificate"
+          fi
+
       - name: Build
         run: |
           chmod +x gradlew
