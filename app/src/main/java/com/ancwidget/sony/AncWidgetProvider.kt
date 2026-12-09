@@ -51,14 +51,16 @@ class AncWidgetProvider : AppWidgetProvider() {
         private fun single(ctx: Context, st: HeadphoneState): RemoteViews {
             val v = RemoteViews(ctx.packageName, R.layout.widget_single)
             val shown = st.pendingMode ?: st.mode
-            val (icon, color) = when (shown) {
-                AncMode.NOISE_CANCELLING -> R.drawable.ic_mode_nc to R.color.mode_nc
-                AncMode.AMBIENT -> R.drawable.ic_mode_ambient to R.color.mode_ambient
-                AncMode.OFF -> R.drawable.ic_mode_off to R.color.mode_off
-                AncMode.UNKNOWN -> R.drawable.ic_earbud_tile to R.color.text_secondary
+            val icon = when (shown) {
+                AncMode.NOISE_CANCELLING -> R.drawable.ic_mode_nc
+                AncMode.AMBIENT -> R.drawable.ic_mode_ambient
+                AncMode.OFF -> R.drawable.ic_mode_off
+                AncMode.UNKNOWN -> R.drawable.ic_earbud_tile
             }
+            val active = shown == AncMode.NOISE_CANCELLING || shown == AncMode.AMBIENT
             v.setImageViewResource(R.id.single_icon, icon)
-            v.setInt(R.id.single_icon, "setColorFilter", ctx.getColor(color))
+            v.setInt(R.id.single_icon, "setBackgroundResource", if (active) R.drawable.circle_on else R.drawable.circle_off)
+            v.setInt(R.id.single_icon, "setColorFilter", ctx.getColor(if (active) R.color.on_accent else R.color.text_primary))
             v.setTextViewText(R.id.single_label, modeShort(ctx, shown))
             v.setOnClickPendingIntent(R.id.single_root, servicePi(ctx, ControlService.ACTION_CYCLE, null, 10))
             return v
@@ -96,10 +98,9 @@ class AncWidgetProvider : AppWidgetProvider() {
             )
             for (b in buttons) {
                 val selected = b.mode == shown
-                v.setInt(b.root, "setBackgroundResource", if (selected) b.bgOn else R.drawable.wbtn_idle)
-                val fg = ctx.getColor(if (selected) R.color.on_accent else R.color.text_secondary)
-                v.setInt(b.icon, "setColorFilter", fg)
-                v.setTextColor(b.label, fg)
+                v.setInt(b.icon, "setBackgroundResource", if (selected) R.drawable.circle_on else R.drawable.circle_off)
+                v.setInt(b.icon, "setColorFilter", ctx.getColor(if (selected) R.color.on_accent else R.color.text_primary))
+                v.setTextColor(b.label, ctx.getColor(R.color.text_primary))
                 v.setViewVisibility(b.label, if (showLabels) View.VISIBLE else View.GONE)
                 v.setOnClickPendingIntent(b.root, servicePi(ctx, ControlService.ACTION_SET, b.mode, b.req))
             }

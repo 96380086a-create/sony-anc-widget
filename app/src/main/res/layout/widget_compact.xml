@@ -4,38 +4,31 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
-    android:orientation="vertical"
-    android:padding="5dp">
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/widget_track"
-        android:orientation="horizontal"
-        android:padding="3dp">
+    android:orientation="horizontal"
+    android:padding="6dp">
         <LinearLayout
             android:id="@+id/b_nc"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:background="@drawable/wbtn_idle"
             android:gravity="center"
-            android:orientation="vertical"
-            android:padding="3dp">
+            android:orientation="vertical">
             <ImageView
                 android:id="@+id/b_nc_icon"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/circle_off"
+                android:padding="8dp"
                 android:src="@drawable/ic_mode_nc" />
             <TextView
                 android:id="@+id/b_nc_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
+                android:layout_marginTop="4dp"
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:text="@string/mode_nc_short"
-                android:textColor="@color/text_secondary"
+                android:textColor="@color/text_primary"
                 android:textSize="11sp" />
         </LinearLayout>
         <LinearLayout
@@ -43,24 +36,24 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:background="@drawable/wbtn_idle"
             android:gravity="center"
-            android:orientation="vertical"
-            android:padding="3dp">
+            android:orientation="vertical">
             <ImageView
                 android:id="@+id/b_amb_icon"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/circle_off"
+                android:padding="8dp"
                 android:src="@drawable/ic_mode_ambient" />
             <TextView
                 android:id="@+id/b_amb_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
+                android:layout_marginTop="4dp"
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:text="@string/mode_ambient_short"
-                android:textColor="@color/text_secondary"
+                android:textColor="@color/text_primary"
                 android:textSize="11sp" />
         </LinearLayout>
         <LinearLayout
@@ -68,25 +61,24 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:background="@drawable/wbtn_idle"
             android:gravity="center"
-            android:orientation="vertical"
-            android:padding="3dp">
+            android:orientation="vertical">
             <ImageView
                 android:id="@+id/b_off_icon"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/circle_off"
+                android:padding="8dp"
                 android:src="@drawable/ic_mode_off" />
             <TextView
                 android:id="@+id/b_off_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
+                android:layout_marginTop="4dp"
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:text="@string/mode_off_short"
-                android:textColor="@color/text_secondary"
+                android:textColor="@color/text_primary"
                 android:textSize="11sp" />
         </LinearLayout>
-    </LinearLayout>
 </LinearLayout>

@@ -77,4 +77,8 @@
     <string name="mode_desc_ambient">משמיע את קולות הסביבה</string>
     <string name="mode_desc_off">ביטול רעשים וקול סביבתי כבויים</string>
     <string name="mode_desc_unknown">הקש על מצב כדי להפעיל אותו</string>
+    <string name="all_settings">כל ההגדרות</string>
+    <string name="shortcuts">קיצורי דרך</string>
+    <string name="nav_device">המכשיר שלי</string>
+    <string name="nav_menu">תפריט</string>
 </resources>

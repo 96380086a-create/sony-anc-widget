@@ -33,7 +33,6 @@ class MainActivity : Activity() {
     private lateinit var batL: TextView
     private lateinit var batR: TextView
     private lateinit var batC: TextView
-    private lateinit var modeDesc: TextView
     private lateinit var segments: List<Triple<AncMode, LinearLayout, Pair<ImageView, TextView>>>
     private lateinit var ambientCard: View
     private lateinit var ambientValue: TextView
@@ -48,6 +47,8 @@ class MainActivity : Activity() {
     private val token = Any()
     private val listener: (HeadphoneState) -> Unit = { render(it) }
     private var pendingRelease: Updater.Release? = null
+    private var ambientExpanded = false
+    private var onMenuPage = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,7 +62,6 @@ class MainActivity : Activity() {
         batL = findViewById(R.id.bat_l_value)
         batR = findViewById(R.id.bat_r_value)
         batC = findViewById(R.id.bat_c_value)
-        modeDesc = findViewById(R.id.mode_desc)
         segments = listOf(
             seg(AncMode.NOISE_CANCELLING, R.id.mode_nc, R.id.mode_nc_icon, R.id.mode_nc_label),
             seg(AncMode.AMBIENT, R.id.mode_ambient, R.id.mode_ambient_icon, R.id.mode_ambient_label),
@@ -100,6 +100,14 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.btn_refresh).setOnClickListener(refresh)
         findViewById<View>(R.id.hero).setOnClickListener(refresh)
         findViewById<View>(R.id.row_device).setOnClickListener { chooseDevice() }
+        findViewById<View>(R.id.row_all_settings).setOnClickListener { showPage(true) }
+        findViewById<View>(R.id.nav_device).setOnClickListener { showPage(false) }
+        findViewById<View>(R.id.nav_menu).setOnClickListener { showPage(true) }
+        findViewById<View>(R.id.anc_header).setOnClickListener {
+            ambientExpanded = !ambientExpanded
+            render(StateStore.get(this))
+        }
+        showPage(false)
         findViewById<View>(R.id.row_widget).setOnClickListener { pinWidget() }
         findViewById<View>(R.id.row_tile).setOnClickListener { addTile() }
         findViewById<View>(R.id.row_log).setOnClickListener {
@@ -107,7 +115,7 @@ class MainActivity : Activity() {
             logBody.visibility = if (show) View.VISIBLE else View.GONE
             logText.text = Log.dump()
             if (show) logBody.post {
-                (logBody.parent?.parent as? ScrollView)?.smoothScrollTo(0, logBody.top)
+                findViewById<ScrollView>(R.id.page_menu).smoothScrollTo(0, logBody.top)
             }
         }
         findViewById<View>(R.id.btn_copy_log).setOnClickListener {
@@ -118,6 +126,27 @@ class MainActivity : Activity() {
 
         setupUpdater()
         requestNeededPermissions()
+    }
+
+    private fun showPage(menu: Boolean) {
+        onMenuPage = menu
+        findViewById<View>(R.id.page_device).visibility = if (menu) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.page_menu).visibility = if (menu) View.VISIBLE else View.GONE
+        for ((id, on) in listOf(R.id.nav_device_icon to !menu, R.id.nav_menu_icon to menu)) {
+            val icon = findViewById<ImageView>(id)
+            icon.setBackgroundResource(if (on) R.drawable.nav_pill else R.drawable.nav_pill_off)
+            icon.setColorFilter(getColor(if (on) R.color.on_accent else R.color.text_primary))
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (onMenuPage) {
+            showPage(false)
+            return
+        }
+        super.onBackPressed()
     }
 
     private fun seg(mode: AncMode, root: Int, icon: Int, label: Int) =
@@ -306,20 +335,15 @@ class MainActivity : Activity() {
         val shown = st.pendingMode ?: st.mode
         for ((mode, view, iv) in segments) {
             val selected = mode == shown
-            view.setBackgroundResource(if (selected) R.drawable.seg_on else R.drawable.seg_idle)
-            iv.first.setColorFilter(getColor(if (selected) R.color.on_accent else R.color.text_secondary))
-            iv.second.setTextColor(getColor(if (selected) R.color.on_accent else R.color.text_primary))
+            iv.first.setBackgroundResource(if (selected) R.drawable.circle_on else R.drawable.circle_off)
+            iv.first.setColorFilter(getColor(if (selected) R.color.on_accent else R.color.text_primary))
+            view.isSelected = selected
         }
-        modeDesc.setText(
-            when (shown) {
-                AncMode.NOISE_CANCELLING -> R.string.mode_desc_nc
-                AncMode.AMBIENT -> R.string.mode_desc_ambient
-                AncMode.OFF -> R.string.mode_desc_off
-                AncMode.UNKNOWN -> R.string.mode_desc_unknown
-            }
-        )
 
-        ambientCard.visibility = if (shown == AncMode.AMBIENT) View.VISIBLE else View.GONE
+        ambientCard.visibility = if (shown == AncMode.AMBIENT || ambientExpanded) View.VISIBLE else View.GONE
+        val rtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        findViewById<View>(R.id.anc_chevron).rotation =
+            if (ambientCard.visibility == View.VISIBLE) (if (rtl) -90f else 90f) else 0f
         val level = st.ambientLevel.coerceIn(1, 20)
         ambientSeek.progress = level - 1
         ambientValue.text = level.toString()
