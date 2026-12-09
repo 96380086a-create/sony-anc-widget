@@ -79,6 +79,8 @@ data class HeadphoneState(
     val fwVersion: String? = null,
     /** Devices the earbuds know (connected and paired), read on demand. */
     val devices: List<PeerDevice>? = null,
+    /** General settings the earbuds describe themselves: slot (0xD1..0xD4) -> name / summary. */
+    val gs: Map<Int, Pair<String, String>> = emptyMap(),
 )
 
 data class PeerDevice(val mac: String, val name: String, val connected: Boolean, val playback: Boolean)
@@ -119,6 +121,7 @@ object StateStore {
             dseeShown = p.getBoolean("dseeShown", false),
             settings = decodeSettings(p.getString("settings", null)),
             fwVersion = p.getString("fwVersion", null),
+            gs = decodeGs(p.getString("gs", null)),
         )
         cached = s
         return s
@@ -154,10 +157,17 @@ object StateStore {
             .putBoolean("dseeShown", s.dseeShown)
             .putString("settings", s.settings.entries.joinToString(";") { "${it.key}=${it.value}" })
             .putString("fwVersion", s.fwVersion)
+            .putString("gs", s.gs.entries.joinToString("\u0001") { "${it.key}\u0002${it.value.first}\u0002${it.value.second}" })
             .apply()
         return s
     }
 }
+
+private fun decodeGs(v: String?): Map<Int, Pair<String, String>> =
+    v?.split("\u0001")?.mapNotNull { e ->
+        val p = e.split("\u0002")
+        if (p.size < 3) null else (p[0].toIntOrNull() ?: return@mapNotNull null) to (p[1] to p[2])
+    }?.toMap() ?: emptyMap()
 
 private fun decodeSettings(v: String?): Map<String, Int> =
     v?.split(";")?.mapNotNull { e ->
@@ -186,6 +196,7 @@ object S {
     const val VG_VOL = "vgVol"
     const val SRC_SWITCH = "srcSwitch"
     const val LOADED = "_loaded"
+    fun gsKey(slot: Int) = "gs_$slot"
     const val FIT_STATE = "fitState"   // 0 idle, 1 measuring, 2 done, 3 failed
     const val FIT_L = "fitL"           // 0 good, 1 poor
     const val FIT_R = "fitR"

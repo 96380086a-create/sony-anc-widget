@@ -345,6 +345,8 @@ object AncController {
             }
             0x27, 0x29 -> parsePowerParam(p)
             0x05 -> parseDeviceInfo(p)
+            0xD1 -> parseGsCapability(p)
+            0xD7, 0xD9 -> parseGsParam(p)
         }
     }
 
@@ -435,6 +437,31 @@ object AncController {
             0x0B -> putSetting(S.BATTERY_SAFE to u[2])
             0x0C -> putSetting(S.CARING_CHARGE to u[2])
         }
+    }
+
+    /** [0xD1, slot, type, format, len, name..., len, summary...] */
+    private fun parseGsCapability(p: ByteArray) {
+        if (p.size < 5) return
+        val slot = p[1].toInt() and 0xFF
+        if ((p[2].toInt() and 0xFF) != 0x00) return // only on/off settings
+        var i = 4
+        fun str(): String {
+            val len = p.getOrNull(i)?.toInt()?.and(0xFF) ?: return ""
+            i++
+            val end = (i + len).coerceAtMost(p.size)
+            val v = String(p, i, end - i, Charsets.UTF_8)
+            i = end
+            return v
+        }
+        val name = str()
+        val summary = str()
+        if (name.isNotEmpty()) publish { it.copy(gs = it.gs + (slot to (name to summary))) }
+    }
+
+    /** [0xD7, slot, type, value] (boolean: ON = 0x00, OFF = 0x01) */
+    private fun parseGsParam(p: ByteArray) {
+        if (p.size < 4 || (p[2].toInt() and 0xFF) != 0x00) return
+        putSetting(S.gsKey(p[1].toInt() and 0xFF) to (p[3].toInt() and 0xFF))
     }
 
     private fun parseDeviceInfo(p: ByteArray) {
@@ -554,6 +581,13 @@ object AncController {
         q(0x26, 0x05, reply = 0x27)
         q(0xF6, 0x08, reply = 0xF7)
         if (bgmType >= 0) q(0xE6, bgmType, reply = 0xE7)
+        // General settings (e.g. capturing your voice during calls on newer models)
+        for (slot in 0xD1..0xD4) {
+            val cap = q(0xD0, slot, 0x01, reply = 0xD1)
+            if (cap != null && cap.size > 2 && (cap[1].toInt() and 0xFF) == slot && (cap[2].toInt() and 0xFF) == 0x00) {
+                q(0xD6, slot, reply = 0xD7)
+            }
+        }
         val t2 = SonyProtocol.TYPE_COMMAND_2
         for (t in listOf(0x01, 0x02, 0x00, 0x03)) {
             val r = q(0x46, t, reply = 0x47, t = t2)
@@ -568,6 +602,13 @@ object AncController {
     private fun applySetting(s: SonySession, key: String, v: Int) {
         val st = currentState().settings
         fun b(vararg x: Int) = ByteArray(x.size) { x[it].toByte() }
+        if (key.startsWith("gs_")) {
+            val slot = key.removePrefix("gs_").toIntOrNull() ?: return
+            s.send(b(0xD8, slot, 0x00, v))
+            Thread.sleep(150)
+            s.request(b(0xD6, slot), 0xD7, 800)
+            return
+        }
         when (key) {
             S.DSEE -> s.send(b(0xE8, 0x01, v))
             S.CONN_PRIOR -> s.send(b(0xE8, 0x00, v))

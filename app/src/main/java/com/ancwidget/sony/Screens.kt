@@ -48,6 +48,49 @@ object Screens {
         else -> "—"
     }
 
+    /** Hebrew name for a general setting the earbuds describe by identifier. */
+    private fun gsTitle(name: String): String = when {
+        name.contains("SIDETONE", true) -> "שמיעת הקול שלך בשיחה"
+        name.contains("MIC", true) -> "הפעלת המיקרופון מהאוזניות"
+        else -> name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+    }
+
+    private fun gsGroup(name: String) = when {
+        name.contains("SIDETONE", true) -> "calling"
+        name.contains("MIC", true) -> "controls"
+        else -> "system"
+    }
+
+    private fun Ui.gsRows(st: HeadphoneState, group: String): Int {
+        var n = 0
+        for ((slot, ns) in st.gs.toSortedMap()) {
+            val v = st.settings[S.gsKey(slot)] ?: continue
+            if (gsGroup(ns.first) != group) continue
+            row(gsTitle(ns.first), onOffText(v)) { host.push(generalSetting(slot)) }
+            n++
+        }
+        return n
+    }
+
+    private fun generalSetting(slot: Int) = Screen("הגדרה") { st ->
+        val (name, summary) = st.gs[slot] ?: ("" to "")
+        val key = S.gsKey(slot)
+        toggleBox(gsTitle(name), S.isOn(st.settings[key])) {
+            host.exec(AncController.Action.SetSetting(key, S.onOff(it)))
+        }
+        when {
+            name.contains("SIDETONE", true) -> {
+                paragraph("בזמן שיחה תשמע גם את הקול שלך, כך שקל יותר לדבר בעוצמה טבעית.")
+                note("אם הקול שלך נשמע חזק מדי או שרעשי הרקע מפריעים, כבה את ההגדרה.")
+            }
+            name.contains("MIC", true) -> {
+                paragraph("מאפשר להשתיק את המיקרופון ולהפעיל אותו מחדש בזמן שיחה, בנגיעה כפולה בחיישן המגע.")
+                note("ייתכן שמצב ההשתקה לא יוצג באפליקציות שיחה או ישיבות. אם לנגיעה הכפולה לא מוגדרת פעולה, ההשתקה לא תפעל.")
+            }
+            summary.isNotEmpty() && !summary.contains('_') -> paragraph(summary)
+        }
+    }
+
     private fun signed(v: Int) = if (v > 0) "+$v" else if (v == 0) "±0" else "$v"
 
     // ------------------------------------------------------------------ All device settings
@@ -83,6 +126,7 @@ object Screens {
             if (set[S.TOUCH_L] != null) row("פונקציית חיישן המגע",
                 "שמאל: ${touchName(set[S.TOUCH_L])}\nימין: ${touchName(set[S.TOUCH_R])}") { host.push(touch()) }
             set[S.NC_TOGGLE]?.let { row("החלפת מצבי קול הסביבה", ncToggleText(it)) { host.push(ncToggle()) } }
+            gsRows(st, "controls")
             set[S.HEAD_GESTURE]?.let { row("תנועות ראש", onOffText(it)) { host.push(headGesture()) } }
             set[S.AUTO_PAUSE]?.let { row("עצירה כשמוציאים את האוזניות", onOffText(it)) { host.push(autoPause()) } }
         }
@@ -99,11 +143,13 @@ object Screens {
             set[S.AUTO_OFF]?.let { row("כיבוי אוטומטי", autoOffText(it)) { host.push(autoOff()) } }
         }
         section("calling", R.drawable.ic_sec_call, "שיחות") {
-            set[S.SELF_VOICE]?.let { row("שמיעת הקול שלך בשיחה", onOffText(it)) { host.push(selfVoice()) } }
-                ?: note("לא זמין.", top = 0)
+            val viaGs = gsRows(st, "calling")
+            val legacy = set[S.SELF_VOICE]?.let { row("שמיעת הקול שלך בשיחה", onOffText(it)) { host.push(selfVoice()) } }
+            if (viaGs == 0 && legacy == null) note(if (S.LOADED in set) "האוזניות לא מדווחות על הגדרות שיחה." else "לא נטען עדיין.", top = 0)
         }
         section("system", R.drawable.ic_sec_system, "מערכת") {
             row("גרסת WF-1000XM6", st.fwVersion ?: "—")
+            gsRows(st, "system")
             set[S.VG_ON]?.let {
                 val vol = set[S.VG_VOL]
                 row("התראות והנחיה קולית", onOffText(it) + (if (vol != null) " · עוצמה ${signed(vol)}" else "")) { host.push(voiceGuide()) }
