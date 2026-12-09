@@ -26,7 +26,7 @@
                         android:layout_height="44dp"
                         android:background="?android:attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/power_off"
-                        android:padding="10dp"
+                        android:padding="12dp"
                         android:src="@drawable/ic_power"
                         android:tint="@color/on_bg" />
                     <ImageView
@@ -35,7 +35,7 @@
                         android:layout_height="44dp"
                         android:background="?android:attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/more"
-                        android:padding="10dp"
+                        android:padding="12dp"
                         android:src="@drawable/ic_more"
                         android:tint="@color/on_bg" />
                 </LinearLayout>
@@ -53,12 +53,12 @@
                     android:id="@+id/device_name"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
+                    android:layout_marginTop="10dp"
                     android:gravity="center"
                     android:maxLines="1"
                     android:ellipsize="end"
                     android:textColor="@color/on_bg"
-                    android:textSize="28sp"
+                    android:textSize="22sp"
                     android:textStyle="bold" />
 
                 <LinearLayout
@@ -70,43 +70,43 @@
                     android:layoutDirection="ltr"
                     android:orientation="horizontal">
                     <TextView
-                        android:layout_width="19dp"
-                        android:layout_height="19dp"
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
                         android:background="@drawable/badge_l"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:text="L"
                         android:textColor="#FF202020"
-                        android:textSize="12sp"
+                        android:textSize="9sp"
                         android:textStyle="bold" />
                     <TextView android:id="@+id/bat_l_value" style="@style/BatText" android:text="—" />
-                    <Space android:layout_width="12dp" android:layout_height="1dp" />
+                    <Space android:layout_width="10dp" android:layout_height="1dp" />
                     <TextView
-                        android:layout_width="19dp"
-                        android:layout_height="19dp"
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
                         android:background="@drawable/badge_r"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         android:text="R"
                         android:textColor="#FFFFFFFF"
-                        android:textSize="12sp"
+                        android:textSize="9sp"
                         android:textStyle="bold" />
                     <TextView android:id="@+id/bat_r_value" style="@style/BatText" android:text="—" />
-                    <Space android:layout_width="22dp" android:layout_height="1dp" />
+                    <Space android:layout_width="18dp" android:layout_height="1dp" />
                     <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
+                        android:layout_width="19dp"
+                        android:layout_height="19dp"
                         android:src="@drawable/ic_case_filled"
                         android:tint="@color/codec" />
-                    <TextView android:id="@+id/bat_c_value" style="@style/BatText" android:layout_marginStart="7dp" android:text="—" />
+                    <TextView android:id="@+id/bat_c_value" style="@style/BatText" android:layout_marginStart="5dp" android:text="—" />
                     <ImageView
                         android:id="@+id/btn_info"
-                        android:layout_width="34dp"
-                        android:layout_height="34dp"
-                        android:layout_marginStart="12dp"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_marginStart="10dp"
                         android:background="?android:attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/info"
-                        android:padding="3dp"
+                        android:padding="1dp"
                         android:src="@drawable/ic_info"
                         android:tint="@color/info_icon" />
                 </LinearLayout>
@@ -132,7 +132,7 @@
                         android:letterSpacing="0.04"
                         android:textColor="@color/codec"
                         android:textDirection="ltr"
-                        android:textSize="14sp"
+                        android:textSize="10sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -145,7 +145,7 @@
                     android:backgroundTint="@color/error_bg"
                     android:padding="14dp"
                     android:textColor="@color/red"
-                    android:textSize="14sp"
+                    android:textSize="13sp"
                     android:visibility="gone" />
 
                 <TextView style="@style/SectionLabel" android:text="@string/shortcuts" />
@@ -165,7 +165,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="8dp"
                         android:orientation="horizontal">
                         <LinearLayout android:id="@+id/mode_nc" style="@style/ModeCol">
                             <ImageView android:id="@+id/mode_nc_icon" style="@style/ModeCircle" android:src="@drawable/ic_mode_nc" />
@@ -202,13 +202,13 @@
                                 android:layout_weight="1"
                                 android:text="@string/ambient_level"
                                 android:textColor="@color/text_primary"
-                                android:textSize="15sp" />
+                                android:textSize="14sp" />
                             <TextView
                                 android:id="@+id/ambient_value"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:textColor="@color/accent"
-                                android:textSize="15sp"
+                                android:textSize="14sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
                         <SeekBar
@@ -232,7 +232,7 @@
                             android:minHeight="44dp"
                             android:text="@string/focus_voice"
                             android:textColor="@color/text_primary"
-                            android:textSize="15sp" />
+                            android:textSize="14sp" />
                         <Switch
                             android:id="@+id/auto_switch"
                             android:layout_width="match_parent"
@@ -240,7 +240,7 @@
                             android:minHeight="44dp"
                             android:text="@string/auto_ambient"
                             android:textColor="@color/text_primary"
-                            android:textSize="15sp" />
+                            android:textSize="14sp" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -259,26 +259,26 @@
                     <LinearLayout
                         android:id="@+id/eq_pill"
                         android:layout_width="match_parent"
-                        android:layout_height="46dp"
-                        android:layout_marginStart="36dp"
-                        android:layout_marginEnd="36dp"
-                        android:layout_marginTop="14dp"
+                        android:layout_height="36dp"
+                        android:layout_marginStart="40dp"
+                        android:layout_marginEnd="40dp"
+                        android:layout_marginTop="10dp"
                         android:layout_marginBottom="4dp"
                         android:background="@drawable/pill_outline"
                         android:gravity="center"
                         android:orientation="horizontal">
                         <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
                             android:src="@drawable/ic_eq"
                             android:tint="@color/accent" />
                         <TextView
                             android:id="@+id/eq_pill_text"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
+                            android:layout_marginStart="6dp"
                             android:textColor="@color/text_primary"
-                            android:textSize="18sp"
+                            android:textSize="16sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </LinearLayout>
@@ -339,7 +339,7 @@
                         android:layout_height="48dp"
                         android:background="?android:attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/back"
-                        android:padding="12dp"
+                        android:padding="14dp"
                         android:src="@drawable/ic_back"
                         android:tint="@color/ink_soft" />
                     <TextView
@@ -348,7 +348,7 @@
                         android:layout_marginStart="16dp"
                         android:text="@string/eq_title"
                         android:textColor="@color/ink"
-                        android:textSize="21sp" />
+                        android:textSize="17sp" />
                 </LinearLayout>
 
                 <TextView
@@ -359,7 +359,7 @@
                     android:paddingEnd="22dp"
                     android:text="@string/eq_intro"
                     android:textColor="@color/ink_soft"
-                    android:textSize="19sp" />
+                    android:textSize="16sp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -387,7 +387,7 @@
                         android:gravity="center"
                         android:maxLines="1"
                         android:textColor="@color/ink"
-                        android:textSize="30sp" />
+                        android:textSize="22sp" />
                     <ImageView
                         android:id="@+id/eq_next"
                         android:layout_width="36dp"
@@ -409,13 +409,13 @@
                     android:paddingStart="24dp"
                     android:paddingEnd="24dp"
                     android:textColor="@color/ink_soft"
-                    android:textSize="17sp" />
+                    android:textSize="15sp" />
 
                 <com.ancwidget.sony.EqChartView
                     android:id="@+id/eq_chart"
                     android:layout_width="match_parent"
-                    android:layout_height="140dp"
-                    android:layout_marginTop="18dp"
+                    android:layout_height="104dp"
+                    android:layout_marginTop="22dp"
                     android:layoutDirection="ltr"
                     android:paddingStart="16dp"
                     android:paddingEnd="20dp" />
@@ -448,13 +448,13 @@
                     android:layout_marginTop="10dp"
                     android:layout_marginEnd="22dp"
                     android:background="@drawable/pill_outline"
-                    android:paddingStart="20dp"
-                    android:paddingTop="4dp"
-                    android:paddingEnd="20dp"
-                    android:paddingBottom="4dp"
+                    android:paddingStart="16dp"
+                    android:paddingTop="2dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="2dp"
                     android:text="@string/eq_edit"
                     android:textColor="@color/accent"
-                    android:textSize="20sp" />
+                    android:textSize="16sp" />
             </LinearLayout>
         </ScrollView>
 
@@ -554,7 +554,7 @@
     <!-- ================= Bottom navigation ================= -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="76dp"
+        android:layout_height="62dp"
         android:background="@color/nav_bg"
         android:orientation="horizontal">
         <LinearLayout android:id="@+id/nav_device" style="@style/NavItem">

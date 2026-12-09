@@ -34,7 +34,7 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_weight">1</item>
         <item name="android:textColor">@color/on_bg</item>
-        <item name="android:textSize">27sp</item>
+        <item name="android:textSize">22sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
@@ -44,8 +44,8 @@
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textColor">@color/on_bg</item>
-        <item name="android:textSize">20sp</item>
-        <item name="android:layout_marginTop">22dp</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:layout_marginTop">18dp</item>
         <item name="android:layout_marginStart">4dp</item>
         <item name="android:layout_marginBottom">2dp</item>
     </style>
@@ -54,11 +54,11 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:background">@drawable/card_bg</item>
-        <item name="android:paddingStart">20dp</item>
-        <item name="android:paddingEnd">20dp</item>
-        <item name="android:paddingTop">16dp</item>
-        <item name="android:paddingBottom">16dp</item>
-        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingBottom">12dp</item>
+        <item name="android:layout_marginTop">6dp</item>
         <item name="android:orientation">vertical</item>
     </style>
 
@@ -66,14 +66,14 @@
     <style name="RowCard">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:minHeight">64dp</item>
+        <item name="android:minHeight">54dp</item>
         <item name="android:background">@drawable/card_bg</item>
         <item name="android:foreground">?android:attr/selectableItemBackground</item>
-        <item name="android:paddingStart">20dp</item>
-        <item name="android:paddingEnd">16dp</item>
-        <item name="android:paddingTop">12dp</item>
-        <item name="android:paddingBottom">12dp</item>
-        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">9dp</item>
+        <item name="android:paddingBottom">9dp</item>
+        <item name="android:layout_marginTop">6dp</item>
         <item name="android:orientation">horizontal</item>
         <item name="android:gravity">center_vertical</item>
         <item name="android:clickable">true</item>
@@ -91,7 +91,7 @@
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textColor">@color/text_primary</item>
-        <item name="android:textSize">18sp</item>
+        <item name="android:textSize">16sp</item>
     </style>
 
     <style name="RowSub">
@@ -99,12 +99,12 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">2dp</item>
         <item name="android:textColor">@color/text_secondary</item>
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">12sp</item>
     </style>
 
     <style name="Chevron">
-        <item name="android:layout_width">22dp</item>
-        <item name="android:layout_height">22dp</item>
+        <item name="android:layout_width">18dp</item>
+        <item name="android:layout_height">18dp</item>
         <item name="android:layout_marginStart">8dp</item>
         <item name="android:src">@drawable/ic_chevron_end</item>
         <item name="android:tint">@color/text_primary</item>
@@ -124,9 +124,9 @@
     </style>
 
     <style name="ModeCircle">
-        <item name="android:layout_width">46dp</item>
-        <item name="android:layout_height">46dp</item>
-        <item name="android:padding">10dp</item>
+        <item name="android:layout_width">36dp</item>
+        <item name="android:layout_height">36dp</item>
+        <item name="android:padding">8dp</item>
         <item name="android:background">@drawable/circle_off</item>
         <item name="android:tint">@color/text_primary</item>
     </style>
@@ -134,10 +134,10 @@
     <style name="ModeLabel">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:layout_marginTop">5dp</item>
         <item name="android:gravity">center</item>
         <item name="android:textColor">@color/text_primary</item>
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">12sp</item>
         <item name="android:maxLines">2</item>
     </style>
 
@@ -159,9 +159,9 @@
     <style name="BatText">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginStart">5dp</item>
+        <item name="android:layout_marginStart">4dp</item>
         <item name="android:textColor">@color/on_bg</item>
-        <item name="android:textSize">19sp</item>
+        <item name="android:textSize">16sp</item>
     </style>
 
     <style name="NavItem">
@@ -176,19 +176,19 @@
     </style>
 
     <style name="NavIcon">
-        <item name="android:layout_width">60dp</item>
-        <item name="android:layout_height">32dp</item>
-        <item name="android:paddingTop">5dp</item>
-        <item name="android:paddingBottom">5dp</item>
+        <item name="android:layout_width">46dp</item>
+        <item name="android:layout_height">26dp</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
         <item name="android:tint">@color/text_primary</item>
     </style>
 
     <style name="NavLabel">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:layout_marginTop">3dp</item>
         <item name="android:textColor">@color/text_primary</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">12sp</item>
     </style>
 
     <style name="UpdateBar" parent="@android:style/Widget.Material.ProgressBar.Horizontal">

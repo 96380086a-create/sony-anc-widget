@@ -31,21 +31,21 @@ class EqChartView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? =
     private val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE6E8E8.toInt(); strokeWidth = 1f * d }
     private val zero = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFBFC2C2.toInt(); strokeWidth = 1f * d }
     private val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFB0B3B3.toInt(); strokeWidth = 1f * d }
-    private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 3f * d; strokeCap = Paint.Cap.BUTT }
+    private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 2.2f * d; strokeCap = Paint.Cap.BUTT }
     private val handle = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x334058B1 }
-    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13f * sp; textAlign = Paint.Align.CENTER }
-    private val axis = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12f * sp; textAlign = Paint.Align.RIGHT }
+    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11f * sp; textAlign = Paint.Align.CENTER }
+    private val axis = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10f * sp; textAlign = Paint.Align.RIGHT }
 
-    private val left get() = 40f * d
+    private val left get() = 34f * d
     private val right get() = width - 8f * d
-    private val top get() = 12f * d
-    private val bottom get() = height - 30f * d
+    private val top get() = 6f * d
+    private val bottom get() = height - 24f * d
     private fun colX(i: Int) = left + (right - left) * (i + 0.5f) / 10f
     private fun valueY(v: Int) = top + (bottom - top) * (6 - v) / 12f
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        setMeasuredDimension(w, resolveSize((130 * d).toInt(), heightMeasureSpec))
+        setMeasuredDimension(w, resolveSize((104 * d).toInt(), heightMeasureSpec))
     }
 
     override fun onDraw(c: Canvas) {
@@ -75,7 +75,7 @@ class EqChartView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? =
             val y = valueY(v)
             if (editable) c.drawRoundRect(x - half - 3 * d, top, x + half + 3 * d, bottom, 6 * d, 6 * d, handle)
             c.drawLine(x - half, y, x + half, y, bar)
-            c.drawText(EqPresets.bandLabels[i], x, height - 8f * d, label)
+            c.drawText(EqPresets.bandLabels[i], x, height - 6f * d, label)
         }
     }
 
