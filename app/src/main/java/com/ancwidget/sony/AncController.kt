@@ -38,6 +38,7 @@ object AncController {
         object PairingMode : Action()
         object FitTest : Action()
         object FitCancel : Action()
+        data class GestureTraining(val start: Boolean) : Action()
     }
 
     private const val LINGER_MS = 6_000L
@@ -48,6 +49,11 @@ object AncController {
     private val listeners = CopyOnWriteArraySet<(HeadphoneState) -> Unit>()
     private val idleListeners = CopyOnWriteArraySet<() -> Unit>()
     private val holders = CopyOnWriteArraySet<Any>()
+    private val gestureListeners = CopyOnWriteArraySet<(Int) -> Unit>()
+
+    /** Head-gesture events reported in practice mode: 0 = nod, 1 = shake. */
+    fun addGestureListener(l: (Int) -> Unit) { gestureListeners.add(l) }
+    fun removeGestureListener(l: (Int) -> Unit) { gestureListeners.remove(l) }
 
     @Volatile private var session: SonySession? = null
     private var asmType = SonyProtocol.ASM_DUAL_NC_MODE_SWITCH_NA
@@ -166,6 +172,7 @@ object AncController {
                 Action.PairingMode -> s.send(byteArrayOf(0x34, devType.toByte(), 0x01, 0x00), SonyProtocol.TYPE_COMMAND_2)
                 Action.FitTest -> runFitTest(s)
                 Action.FitCancel -> Unit // handled by the running test loop
+                is Action.GestureTraining -> s.send(byteArrayOf(0xF4.toByte(), 0x10, if (action.start) 0x00 else 0x01))
                 is Action.SetSetting -> applySetting(s, action.key, action.value)
                 is Action.SetBgmRoom -> {
                     if (bgmType >= 0) {
@@ -340,6 +347,7 @@ object AncController {
             SonyProtocol.AUDIO_RET_PARAM, SonyProtocol.AUDIO_NTFY_PARAM -> parseAudio(p)
             SonyProtocol.COMMON_RET_STATUS, SonyProtocol.COMMON_NTFY_STATUS -> parseCommonStatus(p)
             0xF7, 0xF9 -> parseSystem(p)
+            0xF3, 0xF5 -> if (p.size >= 3 && (p[1].toInt() and 0xFF) == 0x10) putSetting(S.GESTURE_TRAINING to (p[2].toInt() and 0xFF))
             0xFB, 0xFD -> if (p.size >= 4 && (p[1].toInt() and 0xFF) == 0x06) publish {
                 it.copy(settings = it.settings + (S.FIT_L to (p[2].toInt() and 0xFF)) + (S.FIT_R to (p[3].toInt() and 0xFF)))
             }
@@ -426,6 +434,11 @@ object AncController {
             0x08 -> if (p.size >= 5) putSetting(S.SELF_VOICE to u[2], S.SELF_VOICE_VOL to u[3], S.CALL_VOL to u[4])
             0x0F -> putSetting(S.HEAD_GESTURE to u[2])
             0x06 -> if (p.size >= 4) { fitStatus = u[2]; fitError = u[3] }
+            0x10 -> {
+                val g = u[2]
+                Log.d("head gesture: " + if (g == 0) "nod" else "shake")
+                main.post { gestureListeners.forEach { it(g) } }
+            }
         }
     }
 

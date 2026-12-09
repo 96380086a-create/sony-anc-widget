@@ -88,6 +88,7 @@ class MainActivity : Activity(), Host {
 
     override fun pop() {
         if (stack.isEmpty()) return
+        stack.last().screen.onHide?.invoke(this)
         stack.removeAt(stack.size - 1)
         val host = findViewById<android.widget.FrameLayout>(R.id.page_stack)
         host.removeAllViews()
@@ -254,9 +255,15 @@ class MainActivity : Activity(), Host {
             AncController.hold(token)
             AncController.execute(this, AncController.Action.Refresh)
         }
+        // Screens that stop something when hidden (e.g. gesture practice mode) restart it on return
+        if (resumedOnce) stack.lastOrNull()?.screen?.let { if (it.onHide != null) it.onShow?.invoke(this) }
+        resumedOnce = true
     }
 
+    private var resumedOnce = false
+
     override fun onPause() {
+        stack.lastOrNull()?.screen?.onHide?.invoke(this)
         AncController.removeListener(listener)
         AncController.release(token)
         super.onPause()
@@ -272,6 +279,7 @@ class MainActivity : Activity(), Host {
     }
 
     private fun selectTab(p: Page) {
+        stack.lastOrNull()?.screen?.onHide?.invoke(this)
         stack.clear()
         findViewById<android.widget.FrameLayout>(R.id.page_stack).removeAllViews()
         showPage(p)

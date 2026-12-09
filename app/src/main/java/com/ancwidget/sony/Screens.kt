@@ -127,7 +127,10 @@ object Screens {
                 "שמאל: ${touchName(set[S.TOUCH_L])}\nימין: ${touchName(set[S.TOUCH_R])}") { host.push(touch()) }
             set[S.NC_TOGGLE]?.let { row("החלפת מצבי קול הסביבה", ncToggleText(it)) { host.push(ncToggle()) } }
             gsRows(st, "controls")
-            set[S.HEAD_GESTURE]?.let { row("תנועות ראש", onOffText(it)) { host.push(headGesture()) } }
+            set[S.HEAD_GESTURE]?.let {
+                row("תנועות ראש", onOffText(it)) { host.push(headGesture()) }
+                row("בדיקת תנועות ראש (ניסיוני)") { host.push(gestureTest()) }
+            }
             set[S.AUTO_PAUSE]?.let { row("עצירה כשמוציאים את האוזניות", onOffText(it)) { host.push(autoPause()) } }
         }
         section("voice", R.drawable.ic_sec_voice, "עוזר קולי") {
@@ -281,6 +284,7 @@ object Screens {
         paragraph("• שיחה נכנסת: הנהון עונה לשיחה, ניעור ראש דוחה אותה.", top = 6)
         paragraph("• הודעות מוקראות: ניעור ראש מבטל את ההקראה.", top = 4)
         note("בחלק מהאפליקציות ומערכות ההפעלה ייתכן שלא יהיה אפשר לענות לשיחה בדרך הזו.")
+        link("בדיקת תנועות ראש (ניסיוני)") { host.push(gestureTest()) }
     }
 
     fun autoPause() = Screen("עצירה כשמוציאים את האוזניות") { st ->
@@ -561,5 +565,59 @@ object Screens {
             }
         }
         st.settings[S.SRC_SWITCH]?.let { row("מעבר בין מכשירי ניגון", if (it == 1) "פועל" else "כבוי") { host.push(sourceSwitch()) } }
+    }
+
+    // ------------------------------------------------------------------ Head gesture test (experimental)
+
+    private class GestureEvent(val type: Int, val at: Long)
+    private val gestureEvents = ArrayList<GestureEvent>()
+    private var gestureHost: Host? = null
+    private val gestureListener: (Int) -> Unit = { g ->
+        gestureEvents.add(0, GestureEvent(g, System.currentTimeMillis()))
+        while (gestureEvents.size > 12) gestureEvents.removeAt(gestureEvents.size - 1)
+        gestureHost?.refresh()
+    }
+
+    fun gestureTest() = Screen(
+        "בדיקת תנועות ראש",
+        onShow = { h ->
+            gestureHost = h
+            AncController.addGestureListener(gestureListener)
+            h.exec(AncController.Action.GestureTraining(true))
+        },
+        onHide = { h ->
+            AncController.removeGestureListener(gestureListener)
+            gestureHost = null
+            h.exec(AncController.Action.GestureTraining(false))
+        },
+    ) { st ->
+        paragraph("הבדיקה מכניסה את האוזניות למצב תרגול, שבו הן מדווחות לטלפון על כל תנועת ראש שהן מזהות. כך נבדוק אם אפשר לחבר לתנועות פעולות נוספות.", top = 8)
+        val active = st.settings[S.GESTURE_TRAINING] == 0x00
+        val linked = st.link == LinkState.CONNECTED
+        note(when {
+            !linked -> "מתחבר לאוזניות…"
+            active -> "מצב תרגול פעיל. הנהן או נער את הראש."
+            else -> "ממתין לאישור מהאוזניות… אם זה לא משתנה, נסה לצאת ולהיכנס שוב."
+        })
+        if (!S.isOn(st.settings[S.HEAD_GESTURE])) note("שים לב: „תנועות ראש” כבויות בהגדרות. ייתכן שצריך להפעיל אותן כדי שהזיהוי יעבוד.")
+
+        val nods = gestureEvents.count { it.type == 0 }
+        val shakes = gestureEvents.count { it.type == 1 }
+        heading("זוהו")
+        result("✓", true, "הנהונים: $nods", "תנועת ראש למעלה ולמטה")
+        result("✓", true, "ניעורים: $shakes", "תנועת ראש לצדדים")
+
+        heading("אחרונים")
+        if (gestureEvents.isEmpty()) note("עדיין לא זוהתה תנועה.", top = 0)
+        val now = System.currentTimeMillis()
+        val fmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+        for (e in gestureEvents) {
+            val ago = ((now - e.at) / 1000).coerceAtLeast(0)
+            row((if (e.type == 0) "הנהון" else "ניעור ראש") + "  ·  " + fmt.format(java.util.Date(e.at)),
+                if (ago < 60) "לפני $ago שניות" else null)
+        }
+        divider(top = 8)
+        note("כדאי לנסות גם כשמוזיקה מתנגנת, וגם אחרי כמה דקות. כך נדע אם מצב התרגול נשאר פעיל לאורך זמן.")
+        outlineButton("איפוס הספירה") { gestureEvents.clear(); host.refresh() }
     }
 }

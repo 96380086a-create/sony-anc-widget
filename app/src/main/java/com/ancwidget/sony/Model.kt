@@ -196,6 +196,7 @@ object S {
     const val VG_VOL = "vgVol"
     const val SRC_SWITCH = "srcSwitch"
     const val LOADED = "_loaded"
+    const val GESTURE_TRAINING = "gestTraining" // 0 = practice mode on, 1 = off
     fun gsKey(slot: Int) = "gs_$slot"
     const val FIT_STATE = "fitState"   // 0 idle, 1 measuring, 2 done, 3 failed
     const val FIT_L = "fitL"           // 0 good, 1 poor

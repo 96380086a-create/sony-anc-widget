@@ -30,7 +30,12 @@ interface Host {
 }
 
 /** A settings page: a title and a function that fills the body for the current state. */
-class Screen(val title: String, val onShow: ((Host) -> Unit)? = null, val build: Ui.(HeadphoneState) -> Unit)
+class Screen(
+    val title: String,
+    val onShow: ((Host) -> Unit)? = null,
+    val onHide: ((Host) -> Unit)? = null,
+    val build: Ui.(HeadphoneState) -> Unit,
+)
 
 /** Small builder for settings pages so every screen shares one look. */
 class Ui(val host: Host, val body: LinearLayout) {
