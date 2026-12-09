@@ -21,26 +21,29 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Bundle NetFree certificate
+      - name: Bundle NetFree certificates
         run: |
+          # NetFree "uniform certificate" roots (https://wiki.netfree.link/wiki/Uniform_certificate_installer)
           mkdir -p app/src/main/res/raw
-          ok=0
-          for u in http://netfree.link/netfree-ca.crt https://netfree.link/netfree-ca.crt; do
-            if curl -fsSL --max-time 30 -o /tmp/nf.crt "$u"; then
-              if openssl x509 -in /tmp/nf.crt -noout 2>/dev/null; then
-                openssl x509 -in /tmp/nf.crt -out app/src/main/res/raw/netfree_ca.pem; ok=1; break
-              elif openssl x509 -inform der -in /tmp/nf.crt -noout 2>/dev/null; then
-                openssl x509 -inform der -in /tmp/nf.crt -out app/src/main/res/raw/netfree_ca.pem; ok=1; break
+          cfg=app/src/main/res/xml/network_security_config.xml
+          extra=""
+          for n in root_ca_rsa root_ca_rsa_2037 root_ca_prime256v1 root_ca_secp384r1; do
+            if curl -fsSL --max-time 30 -o /tmp/$n.crt "https://netfree.link/cacert/united/$n.crt" || curl -fsSL --max-time 30 -o /tmp/$n.crt "http://netfree.link/cacert/united/$n.crt"; then
+              out=app/src/main/res/raw/netfree_$n.pem
+              if openssl x509 -in /tmp/$n.crt -out $out 2>/dev/null || openssl x509 -inform der -in /tmp/$n.crt -out $out 2>/dev/null; then
+                openssl x509 -in $out -noout -subject -enddate
+                extra="$extra            <certificates src=\"@raw/netfree_$n\" />\n"
+              else
+                rm -f $out; echo "::warning::$n is not a valid certificate"
               fi
+            else
+              echo "::warning::could not download $n"
             fi
           done
-          if [ "$ok" = 1 ]; then
-            openssl x509 -in app/src/main/res/raw/netfree_ca.pem -noout -subject -enddate
-            sed -i 's#<certificates src="user" />#<certificates src="user" />\n            <certificates src="@raw/netfree_ca" />#' app/src/main/res/xml/network_security_config.xml
-            cat app/src/main/res/xml/network_security_config.xml
-          else
-            echo "::warning::NetFree certificate could not be downloaded; relying on the user-installed certificate"
+          if [ -n "$extra" ]; then
+            sed -i "s#            <certificates src=\"user\" />#            <certificates src=\"user\" />\n$extra#" $cfg
           fi
+          cat $cfg
 
       - name: Build
         run: |
