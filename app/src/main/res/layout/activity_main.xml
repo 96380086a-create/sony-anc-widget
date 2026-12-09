@@ -74,11 +74,15 @@
                 <ImageView
                     android:layout_width="match_parent"
                     android:layout_height="170dp"
-                    android:layout_marginTop="26dp"
-                    android:adjustViewBounds="true"
+                    android:layout_marginTop="40dp"
+                    android:background="@drawable/hero_glow"
                     android:contentDescription="@string/cd_earbuds"
+                    android:paddingStart="20dp"
+                    android:paddingEnd="20dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/img_earbuds" />
+                    android:src="@drawable/img_earbuds_photo" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
