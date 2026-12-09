@@ -1,0 +1,309 @@
+package com.ancwidget.sony
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.service.quicksettings.TileService
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.Executors
+
+/**
+ * Talks to the headphones. Connects on demand, performs commands and keeps the link
+ * open for a few seconds afterwards (so repeated taps are instant), then lets go so that
+ * Sony's own app is not blocked.
+ */
+object AncController {
+    sealed class Action {
+        object Refresh : Action()
+        object Cycle : Action()
+        data class SetMode(val mode: AncMode) : Action()
+        data class SetAmbient(val level: Int?, val focusOnVoice: Boolean?, val autoAmbient: Boolean?) : Action()
+    }
+
+    private const val LINGER_MS = 6_000L
+    private const val LINGER_HELD_MS = 60_000L
+
+    private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "anc-worker").apply { isDaemon = true } }
+    private val main = Handler(Looper.getMainLooper())
+    private val listeners = CopyOnWriteArraySet<(HeadphoneState) -> Unit>()
+    private val idleListeners = CopyOnWriteArraySet<() -> Unit>()
+    private val holders = CopyOnWriteArraySet<Any>()
+
+    @Volatile private var session: SonySession? = null
+    private var asmType = SonyProtocol.ASM_DUAL_NC_MODE_SWITCH_NA
+    private var batteryDualType = SonyProtocol.BATTERY_DUAL_THD
+    private var batteryCaseType = SonyProtocol.BATTERY_CASE_THD
+    private var hasCaseBattery = true
+    private lateinit var appCtx: Context
+    private val disconnectRunnable = Runnable { worker.execute { disconnectNow() } }
+
+    fun addListener(l: (HeadphoneState) -> Unit) { listeners.add(l) }
+    fun removeListener(l: (HeadphoneState) -> Unit) { listeners.remove(l) }
+    fun addIdleListener(l: () -> Unit) { idleListeners.add(l) }
+    fun removeIdleListener(l: () -> Unit) { idleListeners.remove(l) }
+
+    val isConnected: Boolean get() = session?.isOpen == true
+
+    /** Keeps the connection alive while [token] is held (e.g. while the app screen is visible). */
+    fun hold(token: Any) { holders.add(token); main.removeCallbacks(disconnectRunnable) }
+    fun release(token: Any) { holders.remove(token); scheduleDisconnect() }
+
+    fun hasPermission(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT < 31 ||
+            ctx.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+
+    fun init(ctx: Context) {
+        if (!::appCtx.isInitialized) appCtx = ctx.applicationContext
+    }
+
+    fun execute(ctx: Context, requested: Action) {
+        init(ctx)
+        main.removeCallbacks(disconnectRunnable)
+        var action = requested
+        if (action is Action.Cycle) {
+            val st = currentState()
+            action = Action.SetMode((st.pendingMode ?: st.mode).next())
+        }
+        if (action is Action.SetMode) {
+            // Optimistic UI: show the new mode right away
+            val target = action.mode
+            publish { it.copy(pendingMode = target) }
+        }
+        val finalAction = action
+        worker.execute { runAction(finalAction) }
+    }
+
+    fun currentState(): HeadphoneState = StateStore.get(appCtx)
+
+    private fun runAction(action: Action) {
+        try {
+            if (!ensureConnected()) return
+            val s = session ?: return
+            when (action) {
+                Action.Refresh -> Unit
+                Action.Cycle -> sendMode(s, currentState().mode.next())
+                is Action.SetMode -> sendMode(s, action.mode)
+                is Action.SetAmbient -> {
+                    val st = currentState()
+                    publish {
+                        it.copy(
+                            ambientLevel = action.level ?: it.ambientLevel,
+                            focusOnVoice = action.focusOnVoice ?: it.focusOnVoice,
+                            autoAmbient = action.autoAmbient ?: it.autoAmbient,
+                        )
+                    }
+                    sendMode(s, if (st.mode == AncMode.UNKNOWN) AncMode.AMBIENT else st.mode)
+                }
+            }
+        } catch (t: Throwable) {
+            Log.d("action failed: $t")
+            publish { it.copy(pendingMode = null, lastError = t.message ?: t.toString()) }
+        } finally {
+            scheduleDisconnect()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun findDevice(): BluetoothDevice? {
+        val bm = appCtx.getSystemService(BluetoothManager::class.java) ?: return null
+        val adapter = bm.adapter ?: return null
+        if (!adapter.isEnabled) return null
+        val bonded = adapter.bondedDevices ?: return null
+        val saved = Settings.deviceAddress(appCtx)
+        if (saved != null) bonded.firstOrNull { it.address == saved }?.let { return it }
+        return bonded.firstOrNull { (it.name ?: "").contains("1000XM6", ignoreCase = true) }
+            ?: bonded.firstOrNull { (it.name ?: "").contains("1000XM", ignoreCase = true) }
+            ?: bonded.firstOrNull { d -> d.uuids?.any { it.uuid == SonySession.UUID_V2 } == true }
+    }
+
+    private fun ensureConnected(): Boolean {
+        if (session?.isOpen == true) return true
+        if (!hasPermission(appCtx)) {
+            publish { it.copy(link = LinkState.ERROR, pendingMode = null, lastError = appCtx.getString(R.string.err_permission)) }
+            return false
+        }
+        val device = findDevice()
+        if (device == null) {
+            publish { it.copy(link = LinkState.ERROR, pendingMode = null, lastError = appCtx.getString(R.string.err_no_device)) }
+            return false
+        }
+        publish { it.copy(link = LinkState.CONNECTING, lastError = null) }
+        val s = SonySession(device, ::onPayload) { onSessionClosed() }
+        try {
+            s.open()
+        } catch (e: Exception) {
+            Log.d("connect failed: $e")
+            publish { it.copy(link = LinkState.ERROR, pendingMode = null, lastError = appCtx.getString(R.string.err_connect)) }
+            return false
+        }
+        session = s
+        initialize(s)
+        publish { it.copy(link = LinkState.CONNECTED, lastError = null) }
+        return true
+    }
+
+    private fun initialize(s: SonySession) {
+        s.request(byteArrayOf(SonyProtocol.GET_PROTOCOL_INFO.toByte(), 0x00), SonyProtocol.RET_PROTOCOL_INFO)
+        val support = s.request(byteArrayOf(SonyProtocol.GET_SUPPORT_FUNCTION.toByte(), 0x00), SonyProtocol.RET_SUPPORT_FUNCTION)
+        if (support != null && support.size >= 3) {
+            val count = support[2].toInt() and 0xFF
+            val fns = HashSet<Int>()
+            for (i in 0 until count) {
+                val idx = 3 + i * 2
+                if (idx < support.size) fns.add(support[idx].toInt() and 0xFF)
+            }
+            asmType = when {
+                SonyProtocol.FN_NC_ASM_DUAL_NA in fns -> SonyProtocol.ASM_DUAL_NC_MODE_SWITCH_NA
+                SonyProtocol.FN_NC_ASM_DUAL in fns -> SonyProtocol.ASM_DUAL_NC_MODE_SWITCH
+                SonyProtocol.FN_NC_ASM_AUTO in fns -> SonyProtocol.ASM_NC_ASM_AUTO_NC_MODE_SWITCH
+                SonyProtocol.FN_ASM_LEVEL in fns -> SonyProtocol.ASM_SEAMLESS
+                else -> SonyProtocol.ASM_DUAL_NC_MODE_SWITCH_NA
+            }
+            batteryDualType = if (SonyProtocol.FN_LR_BATTERY_THD in fns) SonyProtocol.BATTERY_DUAL_THD else SonyProtocol.BATTERY_DUAL
+            hasCaseBattery = SonyProtocol.FN_CRADLE_BATTERY_THD in fns || SonyProtocol.FN_CRADLE_BATTERY in fns || fns.isEmpty()
+            batteryCaseType = if (SonyProtocol.FN_CRADLE_BATTERY in fns && SonyProtocol.FN_CRADLE_BATTERY_THD !in fns)
+                SonyProtocol.BATTERY_CASE else SonyProtocol.BATTERY_CASE_THD
+            Log.d("functions: ${fns.sorted().joinToString { String.format("%02X", it) }} -> asm=${String.format("%02X", asmType)}")
+        } else {
+            Log.d("no support-function reply, assuming WF-1000XM6 defaults")
+        }
+        publish { it.copy(supportsAutoAmbient = asmType == SonyProtocol.ASM_DUAL_NC_MODE_SWITCH_NA) }
+
+        s.request(byteArrayOf(SonyProtocol.NCASM_GET_PARAM.toByte(), asmType.toByte()), SonyProtocol.NCASM_RET_PARAM)
+        s.request(byteArrayOf(SonyProtocol.POWER_GET_STATUS.toByte(), batteryDualType.toByte()), SonyProtocol.POWER_RET_STATUS, 800)
+        if (hasCaseBattery) {
+            s.request(byteArrayOf(SonyProtocol.POWER_GET_STATUS.toByte(), batteryCaseType.toByte()), SonyProtocol.POWER_RET_STATUS, 800)
+        }
+    }
+
+    private fun sendMode(s: SonySession, mode: AncMode) {
+        val st = currentState()
+        val p = ArrayList<Int>()
+        p += SonyProtocol.NCASM_SET_PARAM
+        p += asmType
+        p += 0x01
+        p += if (mode == AncMode.OFF) 0x00 else 0x01
+        val noNc = asmType == SonyProtocol.ASM_SEAMLESS || asmType == SonyProtocol.ASM_ON_OFF
+        if (!noNc) p += if (mode == AncMode.AMBIENT) 0x01 else 0x00
+        if (asmType == SonyProtocol.ASM_NC_ASM_AUTO_NC_MODE_SWITCH) p += 0x02
+        p += if (st.focusOnVoice) 0x01 else 0x00
+        p += st.ambientLevel.coerceIn(1, 20)
+        if (asmType == SonyProtocol.ASM_DUAL_NC_MODE_SWITCH_NA) {
+            p += if (st.autoAmbient) 0x01 else 0x00
+            p += st.autoAmbientSensitivity
+        }
+        val bytes = ByteArray(p.size) { p[it].toByte() }
+        // The headphones answer a SET with a NTFY carrying the new state
+        val reply = s.request(bytes, SonyProtocol.NCASM_NTFY_PARAM, 1200)
+        if (reply == null) {
+            Log.d("no confirmation, assuming mode applied")
+            publish { it.copy(mode = mode, pendingMode = null, updatedAt = System.currentTimeMillis()) }
+        }
+    }
+
+    private fun onPayload(p: ByteArray) {
+        val code = p[0].toInt() and 0xFF
+        when (code) {
+            SonyProtocol.NCASM_RET_PARAM, SonyProtocol.NCASM_NTFY_PARAM -> parseAsm(p)
+            SonyProtocol.POWER_RET_STATUS, SonyProtocol.POWER_NTFY_STATUS -> parseBattery(p)
+        }
+    }
+
+    private fun parseAsm(p: ByteArray) {
+        if (p.size < 6) return
+        val type = p[1].toInt() and 0xFF
+        if (type == SonyProtocol.ASM_BUTTON) return
+        val u = IntArray(p.size) { p[it].toInt() and 0xFF }
+        val noNc = type == SonyProtocol.ASM_SEAMLESS || type == SonyProtocol.ASM_ON_OFF
+        val na = type == SonyProtocol.ASM_DUAL_NC_MODE_SWITCH_NA
+        val mode = when {
+            u[3] == 0 -> AncMode.OFF
+            noNc -> AncMode.AMBIENT
+            u[4] == 0x01 -> AncMode.AMBIENT
+            else -> AncMode.NOISE_CANCELLING
+        }
+        var i = p.size - if (na) 4 else 2
+        val voice = u[i] == 1
+        i++
+        val level = u[i].takeIf { it in 0..20 } ?: 10
+        var auto = false
+        var sens = 0
+        if (na && p.size >= 9) {
+            auto = u[i + 1] == 1
+            sens = u[i + 2].takeIf { it in 0..2 } ?: 0
+        }
+        asmType = type
+        publish {
+            it.copy(
+                mode = mode, focusOnVoice = voice, ambientLevel = level,
+                autoAmbient = auto, autoAmbientSensitivity = sens,
+                pendingMode = null, link = LinkState.CONNECTED,
+                updatedAt = System.currentTimeMillis(),
+            )
+        }
+    }
+
+    private fun parseBattery(p: ByteArray) {
+        if (p.size < 4) return
+        val u = IntArray(p.size) { p[it].toInt() and 0xFF }
+        fun charging(v: Int) = v == 1 || v == 3
+        when (u[1]) {
+            SonyProtocol.BATTERY_DUAL, SonyProtocol.BATTERY_DUAL_THD -> if (p.size >= 6) publish {
+                it.copy(
+                    batteryLeft = if (u[2] > 0) u[2].coerceAtMost(100) else it.batteryLeft,
+                    chargingLeft = if (u[2] > 0) charging(u[3]) else it.chargingLeft,
+                    batteryRight = if (u[4] > 0) u[4].coerceAtMost(100) else it.batteryRight,
+                    chargingRight = if (u[4] > 0) charging(u[5]) else it.chargingRight,
+                    updatedAt = System.currentTimeMillis(),
+                )
+            }
+            SonyProtocol.BATTERY_CASE, SonyProtocol.BATTERY_CASE_THD -> publish {
+                it.copy(batteryCase = u[2].coerceAtMost(100), chargingCase = charging(u[3]))
+            }
+            SonyProtocol.BATTERY_SINGLE, SonyProtocol.BATTERY_SINGLE_THD -> publish {
+                it.copy(batteryLeft = u[2].coerceAtMost(100), batteryRight = -1)
+            }
+        }
+    }
+
+    private fun onSessionClosed() {
+        session = null
+        publish { it.copy(link = LinkState.DISCONNECTED, pendingMode = null) }
+        main.post { idleListeners.forEach { it() } }
+    }
+
+    private fun scheduleDisconnect() {
+        main.removeCallbacks(disconnectRunnable)
+        main.postDelayed(disconnectRunnable, if (holders.isEmpty()) LINGER_MS else LINGER_HELD_MS)
+    }
+
+    private fun disconnectNow() {
+        if (holders.isNotEmpty()) { scheduleDisconnect(); return }
+        val s = session
+        if (s == null) {
+            main.post { idleListeners.forEach { it() } }
+            return
+        }
+        Log.d("idle - releasing connection")
+        s.close()
+        // onSessionClosed is called by the reader thread
+    }
+
+    private fun publish(change: (HeadphoneState) -> HeadphoneState) {
+        val s = StateStore.update(appCtx, change)
+        main.post {
+            listeners.forEach { it(s) }
+            AncWidgetProvider.updateAll(appCtx)
+            try {
+                TileService.requestListeningState(appCtx, ComponentName(appCtx, AncTileService::class.java))
+            } catch (_: Exception) {}
+        }
+    }
+}
