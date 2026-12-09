@@ -24,6 +24,9 @@ interface Host {
     fun toast(text: String)
     val expanded: MutableSet<String>
     fun refresh()
+    fun requestActivityPermission(then: () -> Unit)
+    fun choose(title: String, options: List<String>, onPick: (Int) -> Unit)
+    fun confirm(title: String, message: String, yes: String, onYes: () -> Unit)
 }
 
 /** A settings page: a title and a function that fills the body for the current state. */
@@ -253,6 +256,90 @@ class Ui(val host: Host, val body: LinearLayout) {
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         add(labels)
     }
+
+    /** Boxed segmented selector (e.g. Noise cancelling | Ambient | Off). */
+    fun segments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+        val bar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = ctx.getDrawable(R.drawable.seg_box)
+            setPadding(dp(1), dp(1), dp(1), dp(1))
+        }
+        labels.forEachIndexed { i, label ->
+            bar.addView(tv(label, 13f, c(if (i == selected) R.color.accent else R.color.ink)).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(9), dp(4), dp(9))
+                setBackgroundResource(if (i == selected) R.drawable.seg_box_on else R.drawable.seg_box_cell)
+                setOnClickListener { onSelect(i) }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        }
+        add(bar, lp().apply { setMargins(dp(14), dp(10), dp(14), dp(4)) })
+    }
+
+    /** Plain slider (no labels). */
+    fun slider(min: Int, max: Int, value: Int, onChange: (Int) -> Unit) {
+        val sb = SeekBar(ctx).apply {
+            this.max = max - min
+            progress = (value - min).coerceIn(0, max - min)
+            progressDrawable = ctx.getDrawable(R.drawable.seek_track)
+            thumb = ctx.getDrawable(R.drawable.seek_thumb)
+            splitTrack = false
+            setPadding(dp(30), dp(8), dp(30), dp(8))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {}
+                override fun onStartTrackingTouch(s: SeekBar) { interacting = true }
+                override fun onStopTrackingTouch(s: SeekBar) { interacting = false; onChange(s.progress + min) }
+            })
+        }
+        add(sb, lp().apply { topMargin = dp(6) })
+    }
+
+    fun spinner() = add(android.widget.ProgressBar(ctx).apply { isIndeterminate = true },
+        lp(w = dp(36), h = dp(36)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(16) })
+
+    /** Result line with a coloured mark (good / needs attention). */
+    fun result(badge: String, good: Boolean, title: String, text: String) {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(20), dp(10), dp(20), dp(10))
+        }
+        row.addView(TextView(ctx).apply {
+            this.text = badge
+            textSize = 11f
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFFFFFFFF.toInt())
+            setBackgroundResource(if (badge == "R") R.drawable.badge_r else R.drawable.badge_dark)
+        }, LinearLayout.LayoutParams(dp(20), dp(20)))
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
+        col.addView(tv(title, 15f, if (good) 0xFF2E9E5B.toInt() else 0xFFD9822B.toInt(), bold = true))
+        col.addView(tv(text, 13f, c(R.color.ink_soft)).apply { setPadding(0, dp(2), 0, 0) })
+        row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        add(row)
+    }
+
+    /** Read-only equalizer chart. */
+    fun chart(bands: List<Int>, dimmed: Boolean = false) = add(EqChartView(ctx).apply {
+        this.bands = bands
+        this.dimmed = dimmed
+        layoutDirection = View.LAYOUT_DIRECTION_LTR
+        setPadding(dp(12), 0, dp(16), 0)
+    }, lp(h = dp(104)).apply { topMargin = dp(12) })
+
+    fun custom(v: View, params: LinearLayout.LayoutParams = lp()) = add(v, params)
+
+    /** Big centered text (titles inside a step-by-step flow). */
+    fun title(text: CharSequence, top: Int = 14) =
+        add(tv(text, 18f, c(R.color.ink)).apply { setPadding(dp(20), dp(top), dp(20), 0) })
+
+    fun outlineButton(text: String, onClick: () -> Unit) = add(TextView(ctx).apply {
+        this.text = text
+        textSize = 15f
+        gravity = Gravity.CENTER
+        setTextColor(c(R.color.accent))
+        background = ctx.getDrawable(R.drawable.btn_outline)
+        setPadding(dp(16), dp(10), dp(16), dp(10))
+        setOnClickListener { onClick() }
+    }, lp().apply { setMargins(dp(40), dp(10), dp(40), dp(4)) })
 
     fun button(text: String, onClick: () -> Unit) = add(TextView(ctx).apply {
         this.text = text

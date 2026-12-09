@@ -77,7 +77,11 @@ data class HeadphoneState(
     /** Device settings read from the headphones (key -> raw value). Missing key = not supported / unknown. */
     val settings: Map<String, Int> = emptyMap(),
     val fwVersion: String? = null,
+    /** Devices the earbuds know (connected and paired), read on demand. */
+    val devices: List<PeerDevice>? = null,
 )
+
+data class PeerDevice(val mac: String, val name: String, val connected: Boolean, val playback: Boolean)
 
 object StateStore {
     private const val PREFS = "anc_state"
@@ -181,6 +185,10 @@ object S {
     const val VG_ON = "vgOn"
     const val VG_VOL = "vgVol"
     const val SRC_SWITCH = "srcSwitch"
+    const val FIT_STATE = "fitState"   // 0 idle, 1 measuring, 2 done, 3 failed
+    const val FIT_L = "fitL"           // 0 good, 1 poor
+    const val FIT_R = "fitR"
+    const val FIT_ERR = "fitErr"
     const val ON = 0x00
     const val OFF = 0x01
     fun isOn(v: Int?) = v == ON

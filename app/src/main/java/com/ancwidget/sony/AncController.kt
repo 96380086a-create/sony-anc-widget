@@ -32,6 +32,12 @@ object AncController {
         object LoadSettings : Action()
         data class SetSetting(val key: String, val value: Int) : Action()
         data class SetBgmRoom(val room: Int) : Action()
+        data class Apply(val mode: AncMode, val level: Int?) : Action()
+        object LoadDevices : Action()
+        data class DeviceOp(val mac: String, val op: Int) : Action()   // 0 disconnect, 1 connect, 2 unpair
+        object PairingMode : Action()
+        object FitTest : Action()
+        object FitCancel : Action()
     }
 
     private const val LINGER_MS = 6_000L
@@ -95,6 +101,9 @@ object AncController {
             }
             is Action.SetBgm -> publish { it.copy(bgmOn = a.on) }
             is Action.SetBgmRoom -> publish { it.copy(bgmRoom = a.room) }
+            is Action.Apply -> publish { it.copy(pendingMode = a.mode, ambientLevel = a.level ?: it.ambientLevel) }
+            is Action.FitTest -> publish { it.copy(settings = it.settings + (S.FIT_STATE to 1) - S.FIT_L - S.FIT_R - S.FIT_ERR) }
+            is Action.FitCancel -> { fitCancelled = true; publish { it.copy(settings = it.settings + (S.FIT_STATE to 0)) } }
             is Action.SetSetting -> publish { it.copy(settings = it.settings + (a.key to a.value)) }
             else -> Unit
         }
@@ -141,6 +150,23 @@ object AncController {
                     }
                 }
                 Action.LoadSettings -> loadSettings(s)
+                is Action.Apply -> sendMode(s, action.mode)
+                Action.LoadDevices -> loadDevices(s)
+                is Action.DeviceOp -> {
+                    val b = ByteArray(3 + 17)
+                    b[0] = 0x3C; b[1] = devType.toByte(); b[2] = action.op.toByte()
+                    val mac = action.mac.toByteArray(Charsets.US_ASCII)
+                    for (i in 0 until 17) b[3 + i] = mac.getOrElse(i) { 0 }
+                    s.send(b, SonyProtocol.TYPE_COMMAND_2)
+                    Thread.sleep(1500)
+                    loadDevices(s)
+                }
+                Action.PairingMode -> s.send(byteArrayOf(0x34, devType.toByte(), 0x01, 0x00), SonyProtocol.TYPE_COMMAND_2)
+                Action.FitTest -> runFitTest(s)
+                Action.FitCancel -> {
+                    s.send(byteArrayOf(0xF8.toByte(), 0x06, 0x01, 0x00, 0xFF.toByte(), 0xFF.toByte()))
+                    s.send(byteArrayOf(0xF4.toByte(), 0x06, 0x00, 0x00))
+                }
                 is Action.SetSetting -> applySetting(s, action.key, action.value)
                 is Action.SetBgmRoom -> {
                     if (bgmType >= 0) {
@@ -294,6 +320,9 @@ object AncController {
             SonyProtocol.AUDIO_RET_PARAM, SonyProtocol.AUDIO_NTFY_PARAM -> parseAudio(p)
             SonyProtocol.COMMON_RET_STATUS, SonyProtocol.COMMON_NTFY_STATUS -> parseCommonStatus(p)
             0xF7, 0xF9 -> parseSystem(p)
+            0xFB, 0xFD -> if (p.size >= 4 && (p[1].toInt() and 0xFF) == 0x06) publish {
+                it.copy(settings = it.settings + (S.FIT_L to (p[2].toInt() and 0xFF)) + (S.FIT_R to (p[3].toInt() and 0xFF)))
+            }
             0x27, 0x29 -> parsePowerParam(p)
             0x05 -> parseDeviceInfo(p)
         }
@@ -373,6 +402,7 @@ object AncController {
             0x04 -> putSetting(S.VOICE_ASSIST to u[2])
             0x08 -> if (p.size >= 5) putSetting(S.SELF_VOICE to u[2], S.SELF_VOICE_VOL to u[3], S.CALL_VOL to u[4])
             0x0F -> putSetting(S.HEAD_GESTURE to u[2])
+            0x06 -> if (p.size >= 4) { fitStatus = u[2]; fitError = u[3] }
         }
     }
 
@@ -402,11 +432,79 @@ object AncController {
                 0x00, 0x01, 0x02, 0x03 -> putSetting(S.VG_ON to u[2])
                 0x20, 0x21 -> putSetting(S.VG_VOL to p[2].toInt()) // signed
             }
-            0x37, 0x39 -> if (u[1] == 0x01) putSetting(S.SRC_SWITCH to u[2])
+            0x37, 0x39 -> when (u[1]) {
+                0x01 -> putSetting(S.SRC_SWITCH to u[2])
+                0x00, 0x02 -> parseDevices(p)
+            }
         }
     }
 
     private var vgType = 0x01
+    private var devType = 0x02
+    @Volatile private var fitCancelled = false
+    @Volatile private var fitStatus = 0
+    @Volatile private var fitError = 0
+
+    private fun loadDevices(s: SonySession) {
+        val t2 = SonyProtocol.TYPE_COMMAND_2
+        for (t in listOf(devType, if (devType == 0x02) 0x00 else 0x02)) {
+            if (s.request(byteArrayOf(0x36, t.toByte()), 0x37, 1200, t2) != null) { devType = t; return }
+        }
+        publish { it.copy(devices = it.devices ?: emptyList()) }
+    }
+
+    private fun parseDevices(p: ByteArray) {
+        val u = IntArray(p.size) { p[it].toInt() and 0xFF }
+        val withCod = u[1] == 0x02
+        var i = 2
+        val count = u.getOrNull(i++) ?: return
+        val list = ArrayList<Pair<PeerDevice, Int>>()
+        repeat(count) {
+            if (i + 17 + 1 > p.size) return
+            val mac = String(p, i, 17, Charsets.US_ASCII); i += 17
+            val status = u[i++]
+            if (withCod) i += 3
+            val len = u.getOrNull(i++) ?: return
+            if (i + len > p.size) return
+            val name = String(p, i, len, Charsets.UTF_8); i += len
+            list += PeerDevice(mac, name, status != 0, false) to status
+        }
+        val playback = u.getOrNull(i) ?: -1
+        val devices = list.map { (d, st) -> d.copy(playback = d.connected && st == playback) }
+        publish { it.copy(devices = devices) }
+    }
+
+    /** Earbud-tip fit test: enter detection mode, start, wait for the result, read it, leave the mode. */
+    private fun runFitTest(s: SonySession) {
+        fitCancelled = false
+        fun fail(code: Int) = publish { it.copy(settings = it.settings + (S.FIT_STATE to 3) + (S.FIT_ERR to code)) }
+        s.send(byteArrayOf(0xF4.toByte(), 0x06, 0x01, 0x01))
+        Thread.sleep(300)
+        fitStatus = 1
+        fitError = 0
+        s.send(byteArrayOf(0xF8.toByte(), 0x06, 0x00, 0x00, 0xFF.toByte(), 0xFF.toByte()))
+        val deadline = System.currentTimeMillis() + 30_000
+        var polls = 0
+        while (fitStatus <= 1 && System.currentTimeMillis() < deadline && !fitCancelled && s.isOpen) {
+            Thread.sleep(600)
+            // notifications update fitStatus; poll now and then in case one is missed
+            if (++polls % 4 == 0) s.request(byteArrayOf(0xF6.toByte(), 0x06), 0xF7, 1200)
+        }
+        val status = fitStatus
+        val error = fitError
+        if (!fitCancelled) {
+            if (status == 2) {
+                val r = s.request(byteArrayOf(0xFA.toByte(), 0x06), 0xFB, 2000)
+                if (r != null && r.size >= 4) {
+                    publish {
+                        it.copy(settings = it.settings + (S.FIT_STATE to 2) +
+                            (S.FIT_L to (r[2].toInt() and 0xFF)) + (S.FIT_R to (r[3].toInt() and 0xFF)))
+                    }
+                } else fail(0x07)
+            } else fail(if (error == 0) 0x07 else error)
+        }
+        s.send(byteArrayOf(0xF4.toByte(), 0x06, 0x00, 0x00))
+    }
 
     /** Reads every device setting the headphones answer to. Unsupported ones simply stay unknown. */
     private fun loadSettings(s: SonySession) {

@@ -66,14 +66,18 @@ object Screens {
         section("sound", R.drawable.ic_sec_sound, "איכות צליל / עוצמה") {
             if (st.bgmSupported) row("מצב האזנה", if (st.bgmOn) "מוזיקת רקע" else "רגיל") { host.push(listening()) }
             if (st.eqSupported) row("אקולייזר", ctx.getString((EqPresets.byCode(st.eqPreset) ?: EqPresets.all[0]).name)) { host.openEqualizer() }
+            if (st.eqSupported) row("מצא את האקולייזר שלך") { host.push(findEq()) }
             set[S.DSEE]?.let { row("DSEE Extreme", if (it == 0x01) "אוטומטי" else "כבוי") { host.push(dsee()) } }
         }
+        section("adaptive", R.drawable.ic_sec_adaptive, "שליטה אדפטיבית") {
+            row("שליטה אדפטיבית בקול", if (Adaptive.isEnabled(ctx)) "פועל" else "כבוי") { host.push(adaptive()) }
+        }
         section("connection", R.drawable.ic_sec_connection, "חיבור") {
+            row("מכשירים מחוברים") { host.push(devices()) }
             set[S.CONN_PRIOR]?.let {
                 row("איכות חיבור Bluetooth", if (it == 0x00) "עדיפות לאיכות צליל" else "עדיפות לחיבור יציב") { host.push(connection()) }
             }
             set[S.SRC_SWITCH]?.let { row("מעבר בין מכשירי ניגון", if (it == 1) "פועל" else "כבוי") { host.push(sourceSwitch()) } }
-            if (set[S.CONN_PRIOR] == null && set[S.SRC_SWITCH] == null) note("אין הגדרות חיבור זמינות.", top = 0)
         }
         section("controls", R.drawable.ic_sec_controls, "שליטה") {
             if (set[S.TOUCH_L] != null) row("פונקציית חיישן המגע",
@@ -85,6 +89,9 @@ object Screens {
         section("voice", R.drawable.ic_sec_voice, "עוזר קולי") {
             set[S.VOICE_ASSIST]?.let { row("עוזר קולי", voiceAssistText(it)) { host.push(voiceAssist()) } }
                 ?: note("לא זמין.", top = 0)
+        }
+        section("wearing", R.drawable.ic_sec_wearing, "התאמה לאוזן") {
+            row("בדיקת התאמת האטמים", "בודקת שהאטמים אוטמים היטב את האוזן") { host.push(fitTest()) }
         }
         section("battery", R.drawable.ic_sec_battery, "סוללה") {
             set[S.BATTERY_SAFE]?.let { row("חיסכון אוטומטי בסוללה", onOffText(it)) { host.push(batterySafe()) } }
@@ -302,5 +309,205 @@ object Screens {
             heading("עוצמה")
             steps(-2, 2, vol) { host.exec(AncController.Action.SetSetting(S.VG_VOL, it)) }
         }
+    }
+
+    // ================================================================== Stage 2
+
+    // ------------------------------------------------------------------ Adaptive sound control
+
+    private fun choiceText(ctx: android.content.Context, a: Adaptive.Activity): String {
+        val m = Adaptive.mode(ctx, a)
+        return when (m) {
+            AncMode.NOISE_CANCELLING -> "ביטול רעשים"
+            AncMode.AMBIENT -> "קול סביבתי ${Adaptive.level(ctx, a)}"
+            else -> "כבוי"
+        }
+    }
+
+    fun adaptive() = Screen("שליטה אדפטיבית בקול") { _ ->
+        val on = Adaptive.isEnabled(ctx)
+        paragraph("האפליקציה מזהה אם אתה במקום, בהליכה, בריצה או בנסיעה, ומחליפה לבד את מצב השליטה בקול הסביבה לפי מה שבחרת לכל פעילות.", top = 8)
+        toggleBox("התאמה אוטומטית לפי פעילות", on) { v ->
+            if (v && !Adaptive.hasPermission(ctx)) {
+                host.requestActivityPermission { Adaptive.setEnabled(ctx, true); host.refresh() }
+            } else {
+                Adaptive.setEnabled(ctx, v)
+                host.refresh()
+            }
+        }
+        if (on) {
+            val cur = Adaptive.current(ctx)
+            note(if (cur != null) "פעילות נוכחית: ${cur.title}" else "ממתין לזיהוי הפעילות הראשונה…")
+        }
+        heading("הגדרה לכל פעילות")
+        for (a in Adaptive.Activity.entries) row(a.title, choiceText(ctx, a)) { host.push(activity(a)) }
+        divider(top = 6)
+        note("הזיהוי נעשה בטלפון באמצעות שירותי Google, ופועל רק כשהאוזניות מחוברות. שינוי ידני של המצב נשאר בתוקף עד שהפעילות מתחלפת.")
+    }
+
+    private fun activity(a: Adaptive.Activity) = Screen(a.title) { _ ->
+        val ill = when (a) {
+            Adaptive.Activity.STAYING -> R.drawable.ill_act_still
+            Adaptive.Activity.WALKING -> R.drawable.ill_act_walk
+            Adaptive.Activity.RUNNING -> R.drawable.ill_act_run
+            Adaptive.Activity.TRAVEL -> R.drawable.ill_act_travel
+        }
+        image(ill, 150)
+        val mode = Adaptive.mode(ctx, a)
+        val level = Adaptive.level(ctx, a)
+        val modes = listOf(AncMode.NOISE_CANCELLING, AncMode.AMBIENT, AncMode.OFF)
+        segments(listOf("ביטול רעשים", "קול סביבתי", "כבוי"), modes.indexOf(mode).coerceAtLeast(0)) { i ->
+            Adaptive.setChoice(ctx, a, modes[i], level); host.refresh()
+        }
+        when (mode) {
+            AncMode.NOISE_CANCELLING -> note("מפחית את רעשי הסביבה, להאזנה שקטה ומרוכזת.")
+            AncMode.AMBIENT -> {
+                note("משמיע את הסביבה יחד עם המוזיקה, כדי שתשמע מה קורה סביבך.")
+                heading("עוצמת קול סביבתי: $level")
+                slider(1, 20, level) { Adaptive.setChoice(ctx, a, AncMode.AMBIENT, it); host.refresh() }
+            }
+            else -> note("בלי ביטול רעשים ובלי קול סביבתי.")
+        }
+        link("איפוס לברירת המחדל") { Adaptive.reset(ctx, a); host.refresh() }
+    }
+
+    // ------------------------------------------------------------------ Find your equalizer
+
+    private class Round(val name: String, val bands: IntArray, val a: IntArray, val b: IntArray)
+    private val rounds = listOf(
+        Round("בס", intArrayOf(0, 1, 2), intArrayOf(4, 4, 3), intArrayOf(-1, -1, 0)),
+        Round("צלילים נמוכים־אמצעיים", intArrayOf(3, 4), intArrayOf(2, 2), intArrayOf(-2, -2)),
+        Round("קולות ודיבור", intArrayOf(5, 6), intArrayOf(3, 2), intArrayOf(-1, -1)),
+        Round("צלילים גבוהים", intArrayOf(7, 8, 9), intArrayOf(2, 3, 4), intArrayOf(-1, -2, -2)),
+    )
+    private var findStep = 0
+    private val picks = IntArray(4)
+
+    private fun findBands(upTo: Int): List<Int> {
+        val out = IntArray(10)
+        for (r in 0..upTo.coerceAtMost(rounds.size - 1)) {
+            val rd = rounds[r]
+            val vals = if (picks[r] == 0) rd.a else rd.b
+            rd.bands.forEachIndexed { i, band -> out[band] = vals[i] }
+        }
+        return out.toList()
+    }
+
+    private fun applyFind(h: Host, upTo: Int) =
+        h.exec(AncController.Action.SetEqBands(0xA2, findBands(upTo)))
+
+    fun findEq() = Screen("מצא את האקולייזר שלך", onShow = { findStep = 0; picks.fill(0) }) { _ ->
+        when {
+            findStep == 0 -> {
+                image(R.drawable.ill_find_eq, 150)
+                title("מצא את איזון הצליל שאתה אוהב")
+                paragraph("הפעל מוזיקה שאתה מכיר. בכל שלב תשווה בין שתי אפשרויות ותבחר את זו שנשמעת לך טוב יותר.")
+                note("התוצאה תישמר ב„מותאם 2” באקולייזר.")
+                button("התחלה") { findStep = 1; applyFind(host, 0); host.refresh() }
+            }
+            findStep <= rounds.size -> {
+                val r = findStep - 1
+                title("שלב $findStep מתוך ${rounds.size}: ${rounds[r].name}")
+                paragraph("הקש על א׳ ועל ב׳ כדי לשמוע את ההבדל בזמן שהמוזיקה מתנגנת, ובחר את מה שאתה מעדיף.")
+                segments(listOf("א׳", "ב׳"), picks[r]) { i -> picks[r] = i; applyFind(host, r); host.refresh() }
+                chart(findBands(r))
+                button(if (findStep == rounds.size) "סיום" else "הבא") {
+                    findStep++
+                    if (findStep <= rounds.size) { picks[findStep - 1] = 0; applyFind(host, findStep - 1) }
+                    host.refresh()
+                }
+            }
+            else -> {
+                title("האיזון שלך נשמר")
+                chart(findBands(rounds.size - 1))
+                paragraph("ההגדרה נשמרה ב„מותאם 2” ופעילה עכשיו. אפשר לכוונן אותה בכל עת במסך האקולייזר.")
+                button("פתיחת האקולייזר") { host.openEqualizer() }
+                outlineButton("התחלה מחדש") { findStep = 0; picks.fill(0); host.refresh() }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Ear tip fit test
+
+    fun fitTest() = Screen("בדיקת התאמת האטמים") { st ->
+        val state = st.settings[S.FIT_STATE] ?: 0
+        image(R.drawable.ill_fit, 130)
+        when (state) {
+            1 -> {
+                title("מודד…")
+                paragraph("יישמע צליל קצר באוזניות. אל תזוז ואל תיגע באוזניות עד סוף המדידה.")
+                spinner()
+                outlineButton("ביטול") { host.exec(AncController.Action.FitCancel) }
+            }
+            2 -> {
+                title("המדידה הסתיימה")
+                val l = st.settings[S.FIT_L]
+                val r = st.settings[S.FIT_R]
+                fun line(badge: String, v: Int?) = result(badge, v == 0,
+                    if (v == 0) "האטם אוטם היטב" else "האטם לא אוטם מספיק",
+                    if (v == 0) "אין צורך לשנות דבר." else "נסה להכניס את האוזנייה עמוק יותר ולסובב אותה מעט, או להחליף לאטם בגודל אחר.")
+                line("L", l)
+                line("R", r)
+                button("מדידה חוזרת") { host.exec(AncController.Action.FitTest) }
+                outlineButton("סיום") { host.pop() }
+            }
+            3 -> {
+                title("המדידה לא הושלמה")
+                paragraph(when (st.settings[S.FIT_ERR]) {
+                    0x01 -> "אין חיבור לאוזנייה השמאלית."
+                    0x02 -> "אין חיבור לאוזנייה הימנית."
+                    0x03 -> "הבדיקה לא זמינה כרגע. נסה שוב בעוד רגע."
+                    0x04 -> "נראה שהאוזנייה השמאלית לא באוזן."
+                    0x05 -> "נראה שהאוזנייה הימנית לא באוזן."
+                    0x06 -> "נראה ששתי האוזניות לא באוזניים."
+                    else -> "המדידה נכשלה. נסה שוב במקום שקט, בלי לזוז."
+                })
+                button("ניסיון חוזר") { host.exec(AncController.Action.FitTest) }
+            }
+            else -> {
+                title("כמה טוב האטמים אוטמים?")
+                paragraph("הבדיקה מודדת את האטימה של כל אוזנייה. אטימה טובה משפרת את ביטול הרעשים ואת הבס.")
+                paragraph("• הכנס את שתי האוזניות היטב לאוזניים\n• עמוד במקום שקט ואל תזוז\n• אל תיגע באוזניות בזמן המדידה", top = 8)
+                button("התחלת מדידה") { host.exec(AncController.Action.FitTest) }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Connected devices
+
+    fun devices() = Screen("מכשירים מחוברים", onShow = { it.exec(AncController.Action.LoadDevices) }) { st ->
+        paragraph("האוזניות יכולות להיות מחוברות לשני מכשירים בו־זמנית. הקש על מכשיר כדי לחבר, לנתק או להסיר אותו.", top = 8)
+        val list = st.devices
+        if (list == null) { loading("טוען את רשימת המכשירים…"); return@Screen }
+        val connected = list.filter { it.connected }
+        val paired = list.filter { !it.connected }
+        heading("מחוברים")
+        if (connected.isEmpty()) note("אין מכשירים מחוברים.", top = 0)
+        for (d in connected) row(d.name.ifEmpty { d.mac }, if (d.playback) "מנגן כעת" else "מחובר") {
+            host.choose(d.name, listOf("ניתוק", "הסרת צימוד")) { i ->
+                if (i == 0) host.exec(AncController.Action.DeviceOp(d.mac, 0))
+                else host.confirm("להסיר את ${d.name}?", "המכשיר יוסר מרשימת המכשירים של האוזניות. כדי לחבר אותו שוב יהיה צורך בצימוד מחדש.", "הסרה") {
+                    host.exec(AncController.Action.DeviceOp(d.mac, 2))
+                }
+            }
+        }
+        heading("מצומדים")
+        if (paired.isEmpty()) note("אין מכשירים נוספים.", top = 0)
+        for (d in paired) row(d.name.ifEmpty { d.mac }, "לא מחובר") {
+            host.choose(d.name, listOf("חיבור", "הסרת צימוד")) { i ->
+                if (i == 0) host.exec(AncController.Action.DeviceOp(d.mac, 1))
+                else host.confirm("להסיר את ${d.name}?", "המכשיר יוסר מרשימת המכשירים של האוזניות. כדי לחבר אותו שוב יהיה צורך בצימוד מחדש.", "הסרה") {
+                    host.exec(AncController.Action.DeviceOp(d.mac, 2))
+                }
+            }
+        }
+        divider(top = 8)
+        row("חיבור מכשיר חדש") {
+            host.confirm("חיבור מכשיר חדש", "האוזניות יעברו למצב צימוד. אחר כך חפש אותן בהגדרות ה־Bluetooth של המכשיר החדש.", "המשך") {
+                host.exec(AncController.Action.PairingMode)
+                host.toast("האוזניות במצב צימוד")
+            }
+        }
+        st.settings[S.SRC_SWITCH]?.let { row("מעבר בין מכשירי ניגון", if (it == 1) "פועל" else "כבוי") { host.push(sourceSwitch()) } }
     }
 }

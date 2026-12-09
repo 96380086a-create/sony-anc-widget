@@ -123,4 +123,5 @@
     <string name="status_line_connected">מחובר</string>
     <string name="menu_shortcuts">קיצורים</string>
     <string name="all_device_settings">כל הגדרות המכשיר</string>
+    <string name="adaptive_title">שליטה אדפטיבית בקול</string>
 </resources>

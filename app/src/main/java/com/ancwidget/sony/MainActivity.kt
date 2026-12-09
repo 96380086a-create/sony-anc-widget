@@ -104,6 +104,30 @@ class MainActivity : Activity(), Host {
     }
 
     override fun openEqualizer() = openEqualizerPage()
+
+    private var afterActivityPermission: (() -> Unit)? = null
+
+    override fun requestActivityPermission(then: () -> Unit) {
+        if (Build.VERSION.SDK_INT < 29) { then(); return }
+        afterActivityPermission = then
+        requestPermissions(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), 2)
+    }
+
+    override fun choose(title: String, options: List<String>, onPick: (Int) -> Unit) {
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+            .setTitle(title)
+            .setItems(options.toTypedArray()) { _, i -> onPick(i) }
+            .show()
+    }
+
+    override fun confirm(title: String, message: String, yes: String, onYes: () -> Unit) {
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton(yes) { _, _ -> onYes() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
     private var eqIndex = 0
     private var eqEditing = false
 
@@ -197,6 +221,7 @@ class MainActivity : Activity(), Host {
         findViewById<View>(R.id.row_device).setOnClickListener { chooseDevice() }
         findViewById<View>(R.id.row_all_settings).setOnClickListener { push(Screens.allSettings()) }
         findViewById<View>(R.id.listening_header).setOnClickListener { push(Screens.listening()) }
+        findViewById<View>(R.id.adaptive_card).setOnClickListener { push(Screens.adaptive()) }
         findViewById<View>(R.id.row_widget).setOnClickListener { pinWidget() }
         findViewById<View>(R.id.row_tile).setOnClickListener { addTile() }
         findViewById<View>(R.id.row_log).setOnClickListener {
@@ -402,6 +427,14 @@ class MainActivity : Activity(), Host {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 2) {
+            val cb = afterActivityPermission
+            afterActivityPermission = null
+            if (Adaptive.hasPermission(this)) cb?.invoke()
+            else toast("בלי הרשאת „פעילות גופנית” אי אפשר לזהות הליכה או נסיעה")
+            renderStack()
+            return
+        }
         if (AncController.hasPermission(this)) {
             updateDeviceName()
             AncController.hold(token)
@@ -593,6 +626,10 @@ class MainActivity : Activity(), Host {
         val preset = EqPresets.byCode(st.eqPreset) ?: EqPresets.all[0]
         eqPillText.setText(preset.name)
         findViewById<View>(R.id.eq_card).visibility = if (st.eqSupported) View.VISIBLE else View.GONE
+
+        // Adaptive sound control
+        findViewById<TextView>(R.id.adaptive_value).text = if (Adaptive.isEnabled(this))
+            "פועל" + (Adaptive.current(this)?.let { " · ${it.title}" } ?: "") else "כבוי"
 
         // Listening mode
         listeningCard.visibility = if (st.bgmSupported) View.VISIBLE else View.GONE
