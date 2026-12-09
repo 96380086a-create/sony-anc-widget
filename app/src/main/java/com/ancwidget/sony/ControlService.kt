@@ -89,7 +89,7 @@ class ControlService : Service() {
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
+        val builder = Notification.Builder(this, CHANNEL)
         val n = builder
             .setSmallIcon(R.drawable.ic_earbud_tile)
             .setContentTitle(getString(R.string.notif_title))
@@ -110,7 +110,6 @@ class ControlService : Service() {
     }
 
     private fun stopForegroundCompat() {
-        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE)
-        else @Suppress("DEPRECATION") stopForeground(true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
     }
 }

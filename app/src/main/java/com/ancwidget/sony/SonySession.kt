@@ -28,7 +28,7 @@ class SonySession(
     private var output: OutputStream? = null
     private var reader: Thread? = null
     private var seq = 0
-    private val writeLock = Object()
+    private val writeLock = Any()
     private val acks = LinkedBlockingQueue<Int>()
 
     @Volatile private var waitingCode = -1
