@@ -17,6 +17,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -26,6 +27,8 @@ import android.widget.Toast
 
 class MainActivity : Activity() {
 
+    private enum class Page { DEVICE, EQ, MENU }
+
     private lateinit var deviceName: TextView
     private lateinit var deviceRowSub: TextView
     private lateinit var statusText: TextView
@@ -33,7 +36,7 @@ class MainActivity : Activity() {
     private lateinit var batL: TextView
     private lateinit var batR: TextView
     private lateinit var batC: TextView
-    private lateinit var segments: List<Triple<AncMode, LinearLayout, Pair<ImageView, TextView>>>
+    private lateinit var ancButtons: List<Pair<AncMode, ImageView>>
     private lateinit var ambientCard: View
     private lateinit var ambientValue: TextView
     private lateinit var ambientSeek: SeekBar
@@ -42,13 +45,25 @@ class MainActivity : Activity() {
     private lateinit var errorText: TextView
     private lateinit var logText: TextView
     private lateinit var logBody: View
+    private lateinit var eqPillText: TextView
+    private lateinit var listeningCard: View
+    private lateinit var lmStandard: ImageView
+    private lateinit var lmBgm: ImageView
+    // equalizer page
+    private lateinit var eqName: TextView
+    private lateinit var eqDesc: TextView
+    private lateinit var eqChart: EqChartView
+    private lateinit var eqDots: LinearLayout
+    private lateinit var eqEdit: TextView
 
     private var binding = false
     private val token = Any()
     private val listener: (HeadphoneState) -> Unit = { render(it) }
     private var pendingRelease: Updater.Release? = null
     private var ambientExpanded = false
-    private var onMenuPage = false
+    private var page = Page.DEVICE
+    private var eqIndex = 0
+    private var eqEditing = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,11 +77,6 @@ class MainActivity : Activity() {
         batL = findViewById(R.id.bat_l_value)
         batR = findViewById(R.id.bat_r_value)
         batC = findViewById(R.id.bat_c_value)
-        segments = listOf(
-            seg(AncMode.NOISE_CANCELLING, R.id.mode_nc, R.id.mode_nc_icon, R.id.mode_nc_label),
-            seg(AncMode.AMBIENT, R.id.mode_ambient, R.id.mode_ambient_icon, R.id.mode_ambient_label),
-            seg(AncMode.OFF, R.id.mode_off, R.id.mode_off_icon, R.id.mode_off_label),
-        )
         ambientCard = findViewById(R.id.ambient_card)
         ambientValue = findViewById(R.id.ambient_value)
         ambientSeek = findViewById(R.id.ambient_seek)
@@ -75,11 +85,30 @@ class MainActivity : Activity() {
         errorText = findViewById(R.id.error_text)
         logText = findViewById(R.id.log_text)
         logBody = findViewById(R.id.log_body)
+        eqPillText = findViewById(R.id.eq_pill_text)
+        listeningCard = findViewById(R.id.listening_card)
+        lmStandard = findViewById(R.id.lm_standard_icon)
+        lmBgm = findViewById(R.id.lm_bgm_icon)
+        eqName = findViewById(R.id.eq_name)
+        eqDesc = findViewById(R.id.eq_desc)
+        eqChart = findViewById(R.id.eq_chart)
+        eqDots = findViewById(R.id.eq_dots)
+        eqEdit = findViewById(R.id.eq_edit)
 
-        for ((mode, view, _) in segments) {
-            view.setOnClickListener { AncController.execute(this, AncController.Action.SetMode(mode)) }
+        // --- Ambient sound control
+        ancButtons = listOf(
+            AncMode.NOISE_CANCELLING to findViewById(R.id.mode_nc_icon),
+            AncMode.AMBIENT to findViewById(R.id.mode_ambient_icon),
+            AncMode.OFF to findViewById(R.id.mode_off_icon),
+        )
+        mapOf(R.id.mode_nc to AncMode.NOISE_CANCELLING, R.id.mode_ambient to AncMode.AMBIENT, R.id.mode_off to AncMode.OFF)
+            .forEach { (id, mode) ->
+                findViewById<View>(id).setOnClickListener { AncController.execute(this, AncController.Action.SetMode(mode)) }
+            }
+        findViewById<View>(R.id.anc_header).setOnClickListener {
+            ambientExpanded = !ambientExpanded
+            render(StateStore.get(this))
         }
-
         ambientSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) {
                 ambientValue.text = (p + 1).toString()
@@ -96,61 +125,56 @@ class MainActivity : Activity() {
             if (!binding) AncController.execute(this, AncController.Action.SetAmbient(null, null, checked))
         }
 
-        val refresh = View.OnClickListener { AncController.execute(this, AncController.Action.Refresh) }
-        findViewById<View>(R.id.btn_refresh).setOnClickListener(refresh)
-        findViewById<View>(R.id.hero).setOnClickListener(refresh)
-        findViewById<View>(R.id.row_device).setOnClickListener { chooseDevice() }
-        findViewById<View>(R.id.row_all_settings).setOnClickListener { showPage(true) }
-        findViewById<View>(R.id.nav_device).setOnClickListener { showPage(false) }
-        findViewById<View>(R.id.nav_menu).setOnClickListener { showPage(true) }
-        findViewById<View>(R.id.anc_header).setOnClickListener {
-            ambientExpanded = !ambientExpanded
-            render(StateStore.get(this))
+        // --- Equalizer card + listening mode
+        val openEq = View.OnClickListener { openEqualizer() }
+        listOf(R.id.eq_card, R.id.eq_header, R.id.eq_pill).forEach { findViewById<View>(it).setOnClickListener(openEq) }
+        findViewById<View>(R.id.lm_standard).setOnClickListener { AncController.execute(this, AncController.Action.SetBgm(false)) }
+        findViewById<View>(R.id.lm_bgm).setOnClickListener { AncController.execute(this, AncController.Action.SetBgm(true)) }
+
+        // --- Header buttons
+        findViewById<View>(R.id.btn_power).setOnClickListener { confirmPowerOff() }
+        findViewById<View>(R.id.btn_more).setOnClickListener { showMoreMenu(it) }
+        findViewById<View>(R.id.btn_info).setOnClickListener { AncController.execute(this, AncController.Action.Refresh) }
+        findViewById<View>(R.id.hero).setOnClickListener { AncController.execute(this, AncController.Action.Refresh) }
+
+        // --- Equalizer page
+        buildDots()
+        findViewById<View>(R.id.eq_back).setOnClickListener { showPage(Page.DEVICE) }
+        findViewById<View>(R.id.eq_prev).setOnClickListener { stepPreset(-1) }
+        findViewById<View>(R.id.eq_next).setOnClickListener { stepPreset(1) }
+        eqChart.onSwipe = { stepPreset(it) }
+        eqChart.onBandsChanged = { bands, final ->
+            if (final) {
+                val code = EqPresets.all[eqIndex].code
+                AncController.execute(this, AncController.Action.SetEqBands(code, bands))
+            }
         }
-        showPage(false)
+        eqEdit.setOnClickListener { toggleEdit() }
+
+        // --- Menu page
+        findViewById<View>(R.id.row_device).setOnClickListener { chooseDevice() }
         findViewById<View>(R.id.row_widget).setOnClickListener { pinWidget() }
         findViewById<View>(R.id.row_tile).setOnClickListener { addTile() }
         findViewById<View>(R.id.row_log).setOnClickListener {
             val show = logBody.visibility != View.VISIBLE
             logBody.visibility = if (show) View.VISIBLE else View.GONE
             logText.text = Log.dump()
-            if (show) logBody.post {
-                findViewById<ScrollView>(R.id.page_menu).smoothScrollTo(0, logBody.top)
-            }
+            if (show) logBody.post { findViewById<ScrollView>(R.id.page_menu).smoothScrollTo(0, logBody.top) }
         }
         findViewById<View>(R.id.btn_copy_log).setOnClickListener {
             val cm = getSystemService(ClipboardManager::class.java)
             cm.setPrimaryClip(ClipData.newPlainText("log", Log.dump()))
             Toast.makeText(this, R.string.log_copied, Toast.LENGTH_SHORT).show()
         }
-
         setupUpdater()
+
+        // --- Bottom navigation
+        findViewById<View>(R.id.nav_device).setOnClickListener { showPage(Page.DEVICE) }
+        findViewById<View>(R.id.nav_menu).setOnClickListener { showPage(Page.MENU) }
+        showPage(Page.DEVICE)
+
         requestNeededPermissions()
     }
-
-    private fun showPage(menu: Boolean) {
-        onMenuPage = menu
-        findViewById<View>(R.id.page_device).visibility = if (menu) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.page_menu).visibility = if (menu) View.VISIBLE else View.GONE
-        for ((id, on) in listOf(R.id.nav_device_icon to !menu, R.id.nav_menu_icon to menu)) {
-            val icon = findViewById<ImageView>(id)
-            icon.setBackgroundResource(if (on) R.drawable.nav_pill else R.drawable.nav_pill_off)
-            icon.setColorFilter(getColor(if (on) R.color.on_accent else R.color.text_primary))
-        }
-    }
-
-    @Deprecated("Deprecated in Java")
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        if (onMenuPage) {
-            showPage(false)
-            return
-        }
-        super.onBackPressed()
-    }
-
-    private fun seg(mode: AncMode, root: Int, icon: Int, label: Int) =
-        Triple(mode, findViewById<LinearLayout>(root), findViewById<ImageView>(icon) to findViewById<TextView>(label))
 
     override fun onResume() {
         super.onResume()
@@ -167,6 +191,136 @@ class MainActivity : Activity() {
         AncController.removeListener(listener)
         AncController.release(token)
         super.onPause()
+    }
+
+    // ---------------------------------------------------------------- navigation
+
+    private fun showPage(p: Page) {
+        page = p
+        if (p != Page.EQ && eqEditing) eqEditing = false
+        findViewById<View>(R.id.page_device).visibility = if (p == Page.DEVICE) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.page_eq).visibility = if (p == Page.EQ) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.page_menu).visibility = if (p == Page.MENU) View.VISIBLE else View.GONE
+        val deviceTab = p != Page.MENU
+        for ((id, on) in listOf(R.id.nav_device_icon to deviceTab, R.id.nav_menu_icon to !deviceTab)) {
+            val icon = findViewById<ImageView>(id)
+            icon.setBackgroundResource(if (on) R.drawable.nav_pill else R.drawable.nav_pill_off)
+            icon.setColorFilter(getColor(if (on) R.color.on_accent else R.color.text_primary))
+        }
+        // light status bar on the light equalizer page
+        @Suppress("DEPRECATION")
+        val flags = window.decorView.systemUiVisibility
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = if (p == Page.EQ)
+            flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        else flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+        @Suppress("DEPRECATION")
+        window.statusBarColor = getColor(if (p == Page.EQ) R.color.page_light else R.color.bg)
+    }
+
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (page != Page.DEVICE) {
+            showPage(Page.DEVICE)
+            return
+        }
+        super.onBackPressed()
+    }
+
+    // ---------------------------------------------------------------- equalizer
+
+    private fun openEqualizer() {
+        val st = StateStore.get(this)
+        eqIndex = EqPresets.indexOf(if (st.eqPreset < 0) 0 else st.eqPreset)
+        showPage(Page.EQ)
+        renderEq(st)
+    }
+
+    private fun buildDots() {
+        eqDots.removeAllViews()
+        val d = resources.displayMetrics.density
+        for (i in EqPresets.all.indices) {
+            val v = View(this)
+            val lp = LinearLayout.LayoutParams((6 * d).toInt(), (6 * d).toInt())
+            lp.marginStart = (5 * d).toInt()
+            lp.marginEnd = (5 * d).toInt()
+            v.layoutParams = lp
+            eqDots.addView(v)
+        }
+    }
+
+    private fun stepPreset(delta: Int) {
+        if (eqEditing) return
+        val n = EqPresets.all.size
+        eqIndex = (eqIndex + delta + n) % n
+        AncController.execute(this, AncController.Action.SetEqPreset(EqPresets.all[eqIndex].code))
+        renderEq(StateStore.get(this))
+    }
+
+    private fun toggleEdit() {
+        if (!eqEditing) {
+            val preset = EqPresets.all[eqIndex]
+            if (!preset.editable) {
+                // Editing a fixed preset starts a manual setting based on it
+                val base = eqChart.bands
+                eqIndex = EqPresets.indexOf(EqPresets.MANUAL)
+                AncController.execute(this, AncController.Action.SetEqBands(EqPresets.MANUAL, base))
+            }
+            eqEditing = true
+        } else {
+            eqEditing = false
+        }
+        renderEq(StateStore.get(this))
+    }
+
+    private fun renderEq(st: HeadphoneState) {
+        val preset = EqPresets.all[eqIndex]
+        eqName.setText(preset.name)
+        eqDesc.text = if (preset.desc != 0) getString(preset.desc) else ""
+        val bands = if (st.eqPreset == preset.code) st.eqBands else st.customBands[preset.code] ?: preset.defaults
+        if (!eqChart.dragging) eqChart.bands = bands
+        eqChart.dimmed = preset.code == 0x00
+        eqChart.editable = eqEditing
+        eqEdit.setText(if (eqEditing) R.string.eq_done else R.string.eq_edit)
+        findViewById<View>(R.id.eq_prev).alpha = if (eqEditing) 0.3f else 1f
+        findViewById<View>(R.id.eq_next).alpha = if (eqEditing) 0.3f else 1f
+        for (i in 0 until eqDots.childCount) {
+            eqDots.getChildAt(i).setBackgroundResource(if (i == eqIndex) R.drawable.dot_page_on else R.drawable.dot_page_off)
+        }
+        findViewById<View>(R.id.eq_unsupported).visibility = if (st.eqSupported) View.GONE else View.VISIBLE
+    }
+
+    // ---------------------------------------------------------------- header actions
+
+    private fun confirmPowerOff() {
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+            .setTitle(R.string.power_off_title)
+            .setMessage(R.string.power_off_msg)
+            .setPositiveButton(R.string.power_off_yes) { _, _ ->
+                AncController.execute(this, AncController.Action.PowerOff)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun showMoreMenu(anchor: View) {
+        val pm = PopupMenu(this, anchor)
+        pm.menu.add(0, 1, 0, R.string.refresh)
+        pm.menu.add(0, 2, 1, R.string.choose_device)
+        pm.menu.add(0, 3, 2, R.string.check_update)
+        pm.setOnMenuItemClickListener {
+            when (it.itemId) {
+                1 -> AncController.execute(this, AncController.Action.Refresh)
+                2 -> chooseDevice()
+                3 -> {
+                    showPage(Page.MENU)
+                    findViewById<View>(R.id.row_update).performClick()
+                }
+            }
+            true
+        }
+        pm.show()
     }
 
     // ---------------------------------------------------------------- permissions & device
@@ -219,7 +373,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, R.string.err_no_device, Toast.LENGTH_LONG).show(); return
         }
         val names = list.map { (it.name ?: it.address) }.toTypedArray()
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
             .setTitle(R.string.choose_device)
             .setItems(names) { _, which ->
                 Settings.setDeviceAddress(this, list[which].address)
@@ -314,16 +468,39 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- rendering
 
+    private fun codecName(c: Int): String? = when (c) {
+        0x01 -> "SBC"
+        0x02 -> "AAC"
+        0x10 -> "LDAC"
+        0x20 -> "aptX"
+        0x21 -> "aptX HD"
+        0x30 -> "LC3"
+        else -> null
+    }
+
+    private fun dseeName(t: Int): String? = when (t) {
+        0x00 -> "DSEE HX"
+        0x01 -> "DSEE"
+        0x02 -> "DSEE Extreme"
+        0x03 -> "DSEE Ultimate"
+        else -> null
+    }
+
     private fun render(st: HeadphoneState) {
         binding = true
-        val (txt, dot) = when (st.link) {
-            LinkState.CONNECTED -> getString(R.string.status_connected) to R.drawable.dot_green
-            LinkState.CONNECTING -> getString(R.string.status_connecting) to R.drawable.dot_amber
-            LinkState.ERROR -> getString(R.string.status_error_short) to R.drawable.dot_red
-            LinkState.DISCONNECTED -> getString(R.string.status_idle) to R.drawable.dot_grey
+
+        // Codec / connection line under the battery
+        val codecLine = listOfNotNull(codecName(st.codec), if (st.dseeShown) dseeName(st.dseeType) else null)
+            .joinToString("  ")
+        val (dot, text) = when (st.link) {
+            LinkState.CONNECTED -> R.drawable.dot_green to codecLine.ifEmpty { getString(R.string.status_connected) }
+            LinkState.CONNECTING -> R.drawable.dot_amber to getString(R.string.status_connecting)
+            LinkState.ERROR -> R.drawable.dot_red to getString(R.string.status_error_short)
+            LinkState.DISCONNECTED -> R.drawable.dot_grey to codecLine.ifEmpty { getString(R.string.status_idle) }
         }
-        statusText.text = txt
+        statusText.text = text
         statusDot.setBackgroundResource(dot)
+        statusDot.visibility = if (text == codecLine && codecLine.isNotEmpty()) View.GONE else View.VISIBLE
 
         fun bat(v: TextView, level: Int, charging: Boolean) {
             v.text = if (level < 0) "—" else getString(if (charging) R.string.pct_charging else R.string.pct, level)
@@ -332,17 +509,12 @@ class MainActivity : Activity() {
         bat(batR, st.batteryRight, st.chargingRight)
         bat(batC, st.batteryCase, st.chargingCase)
 
+        // Ambient sound control
         val shown = st.pendingMode ?: st.mode
-        for ((mode, view, iv) in segments) {
-            val selected = mode == shown
-            iv.first.setBackgroundResource(if (selected) R.drawable.circle_on else R.drawable.circle_off)
-            iv.first.setColorFilter(getColor(if (selected) R.color.on_accent else R.color.text_primary))
-            view.isSelected = selected
-        }
-
+        for ((mode, icon) in ancButtons) circle(icon, mode == shown)
         ambientCard.visibility = if (shown == AncMode.AMBIENT || ambientExpanded) View.VISIBLE else View.GONE
         val rtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        findViewById<View>(R.id.anc_chevron).rotation =
+        findViewById<View>(R.id.anc_header_chevron).rotation =
             if (ambientCard.visibility == View.VISIBLE) (if (rtl) -90f else 90f) else 0f
         val level = st.ambientLevel.coerceIn(1, 20)
         ambientSeek.progress = level - 1
@@ -353,13 +525,29 @@ class MainActivity : Activity() {
         ambientSeek.isEnabled = !st.autoAmbient
         ambientSeek.alpha = if (st.autoAmbient) 0.4f else 1f
 
+        // Equalizer card
+        val preset = EqPresets.byCode(st.eqPreset) ?: EqPresets.all[0]
+        eqPillText.setText(preset.name)
+        findViewById<View>(R.id.eq_card).visibility = if (st.eqSupported) View.VISIBLE else View.GONE
+
+        // Listening mode
+        listeningCard.visibility = if (st.bgmSupported) View.VISIBLE else View.GONE
+        circle(lmStandard, !st.bgmOn)
+        circle(lmBgm, st.bgmOn)
+
         val err = st.lastError
         if (st.link == LinkState.ERROR && err != null) {
             errorText.visibility = View.VISIBLE
             errorText.text = err
         } else errorText.visibility = View.GONE
 
+        if (page == Page.EQ) renderEq(st)
         if (logBody.visibility == View.VISIBLE) logText.text = Log.dump()
         binding = false
+    }
+
+    private fun circle(icon: ImageView, selected: Boolean) {
+        icon.setBackgroundResource(if (selected) R.drawable.circle_on else R.drawable.circle_off)
+        icon.setColorFilter(getColor(if (selected) R.color.on_accent else R.color.text_primary))
     }
 }

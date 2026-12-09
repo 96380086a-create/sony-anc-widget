@@ -32,6 +32,27 @@ object SonyProtocol {
     const val NCASM_SET_PARAM = 0x68
     const val NCASM_NTFY_PARAM = 0x69
 
+    const val COMMON_GET_STATUS = 0x12
+    const val COMMON_RET_STATUS = 0x13
+    const val COMMON_NTFY_STATUS = 0x15
+    const val POWER_SET_STATUS = 0x24
+    const val EQEBB_GET_PARAM = 0x56
+    const val EQEBB_RET_PARAM = 0x57
+    const val EQEBB_SET_PARAM = 0x58
+    const val EQEBB_NTFY_PARAM = 0x59
+    const val AUDIO_GET_PARAM = 0xE6
+    const val AUDIO_RET_PARAM = 0xE7
+    const val AUDIO_SET_PARAM = 0xE8
+    const val AUDIO_NTFY_PARAM = 0xE9
+
+    // Audio inquiry types (listening mode)
+    const val AUDIO_BGM = 0x03
+    const val AUDIO_BGM_AND_ERRORCODE = 0x09
+
+    // Common status inquiry types
+    const val STATUS_CODEC = 0x02
+    const val STATUS_UPSCALING = 0x03
+
     // Battery inquiry types
     const val BATTERY_SINGLE = 0x00
     const val BATTERY_DUAL = 0x01
@@ -58,6 +79,11 @@ object SonyProtocol {
     const val FN_NC_ASM_AUTO = 0x68
     const val FN_NC_ASM_DUAL = 0x6B
     const val FN_NC_ASM_DUAL_NA = 0x6D
+    const val FN_CODEC_INDICATOR = 0x12
+    const val FN_UPSCALING_INDICATOR = 0x13
+    const val FN_BGM = 0xE4
+    const val FN_BGM_ERRORCODE = 0xEB
+    val FN_EQ = 0x50..0x57
 
     fun encode(type: Int, seq: Int, payload: ByteArray): ByteArray {
         val body = ByteArray(6 + payload.size)

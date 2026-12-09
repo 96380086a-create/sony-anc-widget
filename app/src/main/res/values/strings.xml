@@ -81,4 +81,45 @@
     <string name="shortcuts">קיצורי דרך</string>
     <string name="nav_device">המכשיר שלי</string>
     <string name="nav_menu">תפריט</string>
+    <!-- Equalizer -->
+    <string name="eq_title">אקולייזר</string>
+    <string name="eq_intro">בחירת פריסט לפי סגנון משנה את אופן השמעת הצליל ואת התחושה של המוזיקה.</string>
+    <string name="eq_off">כבוי</string>
+    <string name="eq_heavy">Heavy</string>
+    <string name="eq_clear">Clear</string>
+    <string name="eq_hard">Hard</string>
+    <string name="eq_soft">Soft</string>
+    <string name="eq_game">Game</string>
+    <string name="eq_manual">ידני</string>
+    <string name="eq_custom1">מותאם 1</string>
+    <string name="eq_custom2">מותאם 2</string>
+    <string name="eq_heavy_desc">מגביר את הבס.</string>
+    <string name="eq_clear_desc">מגביר את הצלילים הגבוהים.</string>
+    <string name="eq_hard_desc">מגביר את הבס ואת הצלילים הגבוהים.</string>
+    <string name="eq_soft_desc">מנמיך את הבס ואת הצלילים הגבוהים.</string>
+    <string name="eq_game_desc">מבליט צלילים עדינים ופרטים קטנים.</string>
+    <string name="eq_manual_desc">הגדרה אישית שנערכה על בסיס פריסט תישמר כאן.</string>
+    <string name="eq_custom_desc">אפשר לשמור כאן הגדרה אישית.</string>
+    <string name="eq_edit">עריכה</string>
+    <string name="eq_done">סיום</string>
+    <string name="eq_unsupported">האקולייזר לא זמין כרגע באוזניות</string>
+    <string name="eq_prev">הקודם</string>
+    <string name="eq_next">הבא</string>
+    <string name="back">חזרה</string>
+
+    <!-- Listening mode -->
+    <string name="listening_mode">מצב האזנה</string>
+    <string name="listening_standard">רגיל</string>
+    <string name="listening_bgm">מוזיקת רקע</string>
+
+    <!-- Home -->
+    <string name="power_off">כיבוי</string>
+    <string name="power_off_title">לכבות את האוזניות?</string>
+    <string name="power_off_msg">האוזניות ייכבו ויתנתקו מהטלפון. כדי להדליק אותן שוב, מכניסים ומוציאים אותן מהמארז.</string>
+    <string name="power_off_yes">כיבוי</string>
+    <string name="cancel">ביטול</string>
+    <string name="more">אפשרויות נוספות</string>
+    <string name="info">מידע</string>
+    <string name="status_line_connected">מחובר</string>
+    <string name="menu_shortcuts">קיצורים</string>
 </resources>

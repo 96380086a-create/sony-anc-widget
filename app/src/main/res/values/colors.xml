@@ -25,4 +25,9 @@
     <color name="amber">#FFD99A1E</color>
     <color name="red">#FFC0392B</color>
     <color name="error_bg">#FFF6DCD9</color>
+    <color name="page_light">#FFF8FAFA</color>
+    <color name="ink">#FF202020</color>
+    <color name="ink_soft">#FF3A3D3E</color>
+    <color name="codec">#FFCFCFCF</color>
+    <color name="info_icon">#FFCFCFCF</color>
 </resources>

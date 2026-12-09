@@ -124,9 +124,9 @@
     </style>
 
     <style name="ModeCircle">
-        <item name="android:layout_width">50dp</item>
-        <item name="android:layout_height">50dp</item>
-        <item name="android:padding">11dp</item>
+        <item name="android:layout_width">46dp</item>
+        <item name="android:layout_height">46dp</item>
+        <item name="android:padding">10dp</item>
         <item name="android:background">@drawable/circle_off</item>
         <item name="android:tint">@color/text_primary</item>
     </style>
@@ -137,7 +137,7 @@
         <item name="android:layout_marginTop">8dp</item>
         <item name="android:gravity">center</item>
         <item name="android:textColor">@color/text_primary</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">13sp</item>
         <item name="android:maxLines">2</item>
     </style>
 
@@ -161,7 +161,7 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginStart">5dp</item>
         <item name="android:textColor">@color/on_bg</item>
-        <item name="android:textSize">15sp</item>
+        <item name="android:textSize">19sp</item>
     </style>
 
     <style name="NavItem">

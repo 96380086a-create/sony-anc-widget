@@ -25,6 +25,10 @@ object AncController {
         object Cycle : Action()
         data class SetMode(val mode: AncMode) : Action()
         data class SetAmbient(val level: Int?, val focusOnVoice: Boolean?, val autoAmbient: Boolean?) : Action()
+        data class SetEqPreset(val code: Int) : Action()
+        data class SetEqBands(val code: Int, val bands: List<Int>) : Action()
+        data class SetBgm(val on: Boolean) : Action()
+        object PowerOff : Action()
     }
 
     private const val LINGER_MS = 6_000L
@@ -41,6 +45,9 @@ object AncController {
     private var batteryDualType = SonyProtocol.BATTERY_DUAL_THD
     private var batteryCaseType = SonyProtocol.BATTERY_CASE_THD
     private var hasCaseBattery = true
+    private var bgmType = -1
+    private var hasCodec = false
+    private var hasUpscaling = false
     private lateinit var appCtx: Context
     private val disconnectRunnable = Runnable { worker.execute { disconnectNow() } }
 
@@ -76,6 +83,16 @@ object AncController {
             val target = action.mode
             publish { it.copy(pendingMode = target) }
         }
+        when (val a = action) {
+            is Action.SetEqPreset -> publish {
+                it.copy(eqPreset = a.code, eqBands = it.customBands[a.code] ?: EqPresets.byCode(a.code)?.defaults ?: it.eqBands)
+            }
+            is Action.SetEqBands -> publish {
+                it.copy(eqPreset = a.code, eqBands = a.bands, customBands = it.customBands + (a.code to a.bands))
+            }
+            is Action.SetBgm -> publish { it.copy(bgmOn = a.on) }
+            else -> Unit
+        }
         val finalAction = action
         worker.execute { runAction(finalAction) }
     }
@@ -100,6 +117,26 @@ object AncController {
                         )
                     }
                     sendMode(s, if (st.mode == AncMode.UNKNOWN) AncMode.AMBIENT else st.mode)
+                }
+                is Action.SetEqPreset -> {
+                    s.send(byteArrayOf(SonyProtocol.EQEBB_SET_PARAM.toByte(), 0x00, action.code.toByte(), 0x00))
+                    s.request(byteArrayOf(SonyProtocol.EQEBB_GET_PARAM.toByte(), 0x00), SonyProtocol.EQEBB_RET_PARAM, 1000)
+                }
+                is Action.SetEqBands -> {
+                    val b = ByteArray(4 + 10)
+                    b[0] = SonyProtocol.EQEBB_SET_PARAM.toByte(); b[1] = 0x00; b[2] = action.code.toByte(); b[3] = 10
+                    for (i in 0 until 10) b[4 + i] = (action.bands.getOrElse(i) { 0 }.coerceIn(-6, 6) + 6).toByte()
+                    s.send(b)
+                }
+                is Action.SetBgm -> {
+                    if (bgmType >= 0) {
+                        val room = currentState().bgmRoom
+                        s.send(byteArrayOf(SonyProtocol.AUDIO_SET_PARAM.toByte(), bgmType.toByte(),
+                            (if (action.on) 0x00 else 0x01).toByte(), room.toByte()))
+                    }
+                }
+                Action.PowerOff -> {
+                    s.send(byteArrayOf(SonyProtocol.POWER_SET_STATUS.toByte(), 0x03, 0x01))
                 }
             }
         } catch (t: Throwable) {
@@ -170,6 +207,16 @@ object AncController {
             hasCaseBattery = SonyProtocol.FN_CRADLE_BATTERY_THD in fns || SonyProtocol.FN_CRADLE_BATTERY in fns || fns.isEmpty()
             batteryCaseType = if (SonyProtocol.FN_CRADLE_BATTERY in fns && SonyProtocol.FN_CRADLE_BATTERY_THD !in fns)
                 SonyProtocol.BATTERY_CASE else SonyProtocol.BATTERY_CASE_THD
+            bgmType = when {
+                SonyProtocol.FN_BGM_ERRORCODE in fns -> SonyProtocol.AUDIO_BGM_AND_ERRORCODE
+                SonyProtocol.FN_BGM in fns -> SonyProtocol.AUDIO_BGM
+                else -> -1
+            }
+            hasCodec = SonyProtocol.FN_CODEC_INDICATOR in fns
+            hasUpscaling = SonyProtocol.FN_UPSCALING_INDICATOR in fns
+            val eq = fns.isEmpty() || fns.any { it in SonyProtocol.FN_EQ }
+            val bgm = bgmType >= 0
+            publish { it.copy(eqSupported = eq, bgmSupported = bgm) }
             Log.d("functions: ${fns.sorted().joinToString { String.format("%02X", it) }} -> asm=${String.format("%02X", asmType)}")
         } else {
             Log.d("no support-function reply, assuming WF-1000XM6 defaults")
@@ -180,6 +227,18 @@ object AncController {
         s.request(byteArrayOf(SonyProtocol.POWER_GET_STATUS.toByte(), batteryDualType.toByte()), SonyProtocol.POWER_RET_STATUS, 800)
         if (hasCaseBattery) {
             s.request(byteArrayOf(SonyProtocol.POWER_GET_STATUS.toByte(), batteryCaseType.toByte()), SonyProtocol.POWER_RET_STATUS, 800)
+        }
+        if (currentState().eqSupported) {
+            s.request(byteArrayOf(SonyProtocol.EQEBB_GET_PARAM.toByte(), 0x00), SonyProtocol.EQEBB_RET_PARAM, 800)
+        }
+        if (bgmType >= 0) {
+            s.request(byteArrayOf(SonyProtocol.AUDIO_GET_PARAM.toByte(), bgmType.toByte()), SonyProtocol.AUDIO_RET_PARAM, 800)
+        }
+        if (hasCodec) {
+            s.request(byteArrayOf(SonyProtocol.COMMON_GET_STATUS.toByte(), SonyProtocol.STATUS_CODEC.toByte()), SonyProtocol.COMMON_RET_STATUS, 700)
+        }
+        if (hasUpscaling) {
+            s.request(byteArrayOf(SonyProtocol.COMMON_GET_STATUS.toByte(), SonyProtocol.STATUS_UPSCALING.toByte()), SonyProtocol.COMMON_RET_STATUS, 700)
         }
     }
 
@@ -213,6 +272,9 @@ object AncController {
         when (code) {
             SonyProtocol.NCASM_RET_PARAM, SonyProtocol.NCASM_NTFY_PARAM -> parseAsm(p)
             SonyProtocol.POWER_RET_STATUS, SonyProtocol.POWER_NTFY_STATUS -> parseBattery(p)
+            SonyProtocol.EQEBB_RET_PARAM, SonyProtocol.EQEBB_NTFY_PARAM -> parseEq(p)
+            SonyProtocol.AUDIO_RET_PARAM, SonyProtocol.AUDIO_NTFY_PARAM -> parseAudio(p)
+            SonyProtocol.COMMON_RET_STATUS, SonyProtocol.COMMON_NTFY_STATUS -> parseCommonStatus(p)
         }
     }
 
@@ -247,6 +309,36 @@ object AncController {
                 pendingMode = null, link = LinkState.CONNECTED,
                 updatedAt = System.currentTimeMillis(),
             )
+        }
+    }
+
+    private fun parseEq(p: ByteArray) {
+        if (p.size < 4) return
+        val u = IntArray(p.size) { p[it].toInt() and 0xFF }
+        if (u[1] != 0x00) return
+        val preset = u[2]
+        val count = u[3]
+        val bands: List<Int>? = if (count == 10 && p.size >= 14) List(10) { u[4 + it] - 6 } else null
+        publish {
+            val b = bands ?: it.customBands[preset] ?: EqPresets.byCode(preset)?.defaults ?: it.eqBands
+            val custom = if (bands != null && EqPresets.byCode(preset)?.editable == true) it.customBands + (preset to bands) else it.customBands
+            it.copy(eqPreset = preset, eqBands = b, customBands = custom, eqSupported = true)
+        }
+    }
+
+    private fun parseAudio(p: ByteArray) {
+        if (p.size < 4) return
+        val u = IntArray(p.size) { p[it].toInt() and 0xFF }
+        if (u[1] != SonyProtocol.AUDIO_BGM && u[1] != SonyProtocol.AUDIO_BGM_AND_ERRORCODE) return
+        publish { it.copy(bgmSupported = true, bgmOn = u[2] == 0x00, bgmRoom = u[3].coerceIn(0, 2)) }
+    }
+
+    private fun parseCommonStatus(p: ByteArray) {
+        if (p.size < 3) return
+        val u = IntArray(p.size) { p[it].toInt() and 0xFF }
+        when (u[1]) {
+            SonyProtocol.STATUS_CODEC -> publish { it.copy(codec = u[2]) }
+            SonyProtocol.STATUS_UPSCALING -> if (p.size >= 4) publish { it.copy(dseeType = u[2], dseeShown = u[3] != 0) }
         }
     }
 

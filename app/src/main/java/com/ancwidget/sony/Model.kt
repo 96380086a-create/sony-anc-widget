@@ -19,6 +19,28 @@ enum class AncMode(val code: Int) {
     }
 }
 
+/** Equalizer presets as shown in Sound Connect for WF-1000XM6, with their wire codes. */
+data class EqPreset(val code: Int, val name: Int, val desc: Int, val defaults: List<Int>, val editable: Boolean = false)
+
+object EqPresets {
+    private val flat = List(10) { 0 }
+    val all = listOf(
+        EqPreset(0x00, R.string.eq_off, 0, flat),
+        EqPreset(0x30, R.string.eq_heavy, R.string.eq_heavy_desc, listOf(4, 4, -1, -1, 0, 0, 0, 0, 0, 0)),
+        EqPreset(0x31, R.string.eq_clear, R.string.eq_clear_desc, listOf(0, 0, 0, 0, 0, 0, 0, 2, 2, 3)),
+        EqPreset(0x32, R.string.eq_hard, R.string.eq_hard_desc, listOf(4, 4, -1, -1, 0, 0, 0, 2, 2, 3)),
+        EqPreset(0x33, R.string.eq_soft, R.string.eq_soft_desc, listOf(-3, -2, -1, 1, 1, 1, 0, 0, -2, -3)),
+        EqPreset(0x20, R.string.eq_game, R.string.eq_game_desc, listOf(-6, -2, 2, 3, 1, -1, 1, 3, 0, -2)),
+        EqPreset(0xA0, R.string.eq_manual, R.string.eq_manual_desc, flat, editable = true),
+        EqPreset(0xA1, R.string.eq_custom1, R.string.eq_custom_desc, flat, editable = true),
+        EqPreset(0xA2, R.string.eq_custom2, R.string.eq_custom_desc, flat, editable = true),
+    )
+    const val MANUAL = 0xA0
+    val bandLabels = listOf("31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
+    fun byCode(code: Int) = all.firstOrNull { it.code == code }
+    fun indexOf(code: Int) = all.indexOfFirst { it.code == code }.coerceAtLeast(0)
+}
+
 enum class LinkState { DISCONNECTED, CONNECTING, CONNECTED, ERROR }
 
 /** Snapshot of everything we know about the headphones (persisted for widgets / tile). */
@@ -39,6 +61,19 @@ data class HeadphoneState(
     val pendingMode: AncMode? = null,
     val lastError: String? = null,
     val updatedAt: Long = 0L,
+    // Equalizer
+    val eqSupported: Boolean = true,
+    val eqPreset: Int = -1,
+    val eqBands: List<Int> = List(10) { 0 },
+    val customBands: Map<Int, List<Int>> = emptyMap(),
+    // Listening mode (Background Music)
+    val bgmSupported: Boolean = false,
+    val bgmOn: Boolean = false,
+    val bgmRoom: Int = 0,
+    // Codec / DSEE indicator
+    val codec: Int = -1,
+    val dseeType: Int = -1,
+    val dseeShown: Boolean = false,
 )
 
 object StateStore {
@@ -63,6 +98,18 @@ object StateStore {
             chargingCase = p.getBoolean("chgC", false),
             link = LinkState.DISCONNECTED,
             updatedAt = p.getLong("updatedAt", 0L),
+            eqSupported = p.getBoolean("eqSupported", true),
+            eqPreset = p.getInt("eqPreset", -1),
+            eqBands = decodeBands(p.getString("eqBands", null)) ?: List(10) { 0 },
+            customBands = listOf(0xA0, 0xA1, 0xA2).mapNotNull { c ->
+                decodeBands(p.getString("custom_$c", null))?.let { c to it }
+            }.toMap(),
+            bgmSupported = p.getBoolean("bgmSupported", false),
+            bgmOn = p.getBoolean("bgmOn", false),
+            bgmRoom = p.getInt("bgmRoom", 0),
+            codec = p.getInt("codec", -1),
+            dseeType = p.getInt("dseeType", -1),
+            dseeShown = p.getBoolean("dseeShown", false),
         )
         cached = s
         return s
@@ -86,10 +133,23 @@ object StateStore {
             .putBoolean("chgR", s.chargingRight)
             .putBoolean("chgC", s.chargingCase)
             .putLong("updatedAt", s.updatedAt)
+            .putBoolean("eqSupported", s.eqSupported)
+            .putInt("eqPreset", s.eqPreset)
+            .putString("eqBands", s.eqBands.joinToString(","))
+            .also { e -> for ((c, b) in s.customBands) e.putString("custom_$c", b.joinToString(",")) }
+            .putBoolean("bgmSupported", s.bgmSupported)
+            .putBoolean("bgmOn", s.bgmOn)
+            .putInt("bgmRoom", s.bgmRoom)
+            .putInt("codec", s.codec)
+            .putInt("dseeType", s.dseeType)
+            .putBoolean("dseeShown", s.dseeShown)
             .apply()
         return s
     }
 }
+
+private fun decodeBands(v: String?): List<Int>? =
+    v?.split(",")?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == 10 }
 
 object Settings {
     private const val PREFS = "anc_settings"
