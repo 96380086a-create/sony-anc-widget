@@ -28,7 +28,7 @@ class IntroAnimation(
     private val onDone: () -> Unit,
 ) {
     companion object {
-        const val LENGTH = 9.8f
+        const val LENGTH = 9.5f
         private const val PREFS = "home_cards"
         fun enabled(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("intro", true)
         fun setEnabled(ctx: Context, on: Boolean) {
@@ -65,7 +65,7 @@ class IntroAnimation(
         K(7.25f, 1f, 0f, 1f).e(cb(.3f, 0f, .8f, 1f)),
         K(7.38f, 1f, 0f, .985f).e(cb(.4f, 0f, .2f, 1f)),
         K(7.7f, 1f, 4f, 1f).e(cb(.45f, 0f, .75f, .6f)),
-        K(9.8f, 0f, 190f, .9f),
+        K(8.9f, 0f, 150f, .9f),
     )
     // alpha, translateY, rotationX — the closed lid tips up and back on its hinge (and later shuts with a tiny bounce)
     private val lidClosedTrack = listOf(
@@ -92,7 +92,7 @@ class IntroAnimation(
     )
     private val insideTrack = listOf(K(0f, 0f), K(.98f, 0f), K(1f, 1f), K(7.3f, 1f), K(7.32f, 0f))
     private val glowTrack = listOf(K(0f, 0f), K(4.2f, 0f).e(easeOut), K(6.2f, 1f))
-    private val contentTrack = listOf(K(0f, 0f, 12f), K(8f, 0f, 12f).e(cb(.2f, .7f, .3f, 1f)), K(9.1f, 1f, 0f))
+    private val contentTrack = listOf(K(0f, 0f, 12f), K(8.6f, 0f, 12f).e(cb(.2f, .7f, .3f, 1f)), K(9.5f, 1f, 0f))
 
     /** alpha, dx, dy, rotation, scale — relative to the resting place */
     private fun budTrack(sx: Float, sy: Float, r: Float, mx: Float, my: Float, u: Float) = listOf(
