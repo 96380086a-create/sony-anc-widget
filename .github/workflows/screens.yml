@@ -5,6 +5,9 @@ on:
     branches: [ design ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -32,8 +35,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -skin 480x2400
           script: bash .github/shots.sh
-      - uses: actions/upload-artifact@v4
+      - name: Publish screenshots to the "shots" branch
         if: always()
-        with:
-          name: screenshots
-          path: shots/
+        run: |
+          cd shots
+          git init -q -b shots
+          git config user.name "screenshots"
+          git config user.email "screenshots@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Screenshots for ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" shots
