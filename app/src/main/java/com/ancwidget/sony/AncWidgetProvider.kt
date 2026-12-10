@@ -159,7 +159,11 @@ class AncWidgetProvider : AppWidgetProvider() {
         private fun offFull(ctx: Context, st: HeadphoneState, off: BtLink.Status, wide: Boolean): RemoteViews {
             val v = RemoteViews(ctx.packageName, R.layout.widget_off_full)
             v.setTextViewText(R.id.w_off_title, offTitle(ctx, off))
-            val sub = offSub(ctx, st, off)
+            // the square size has no room for the photo: text and button only, with the short hint
+            v.setViewVisibility(R.id.w_off_photo, if (wide) View.VISIBLE else View.GONE)
+            val sub = offSub(ctx, st, off).let {
+                if (!wide && it == ctx.getString(R.string.w_off_sub)) ctx.getString(R.string.w_off_sub_short) else it
+            }
             v.setTextViewText(R.id.w_off_sub, sub)
             v.setViewVisibility(R.id.w_off_sub, if (sub.isNotEmpty()) View.VISIBLE else View.GONE)
             // the second button (Bluetooth settings) only when there is room, and not twice the same thing
