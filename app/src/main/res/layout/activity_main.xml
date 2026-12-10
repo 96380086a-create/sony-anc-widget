@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
+    android:background="@drawable/bg_gradient"
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
@@ -40,24 +40,36 @@
                         android:tint="@color/on_bg" />
                 </LinearLayout>
 
-                <ImageView
-                    android:id="@+id/hero"
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="104dp"
-                    android:layout_marginTop="2dp"
-                    android:contentDescription="@string/cd_earbuds"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/img_earbuds_photo" />
+                    android:layout_height="118dp">
+                    <ImageView
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/hero_glow" />
+                    <ImageView
+                        android:id="@+id/hero"
+                        android:layout_width="match_parent"
+                        android:layout_height="104dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/cd_earbuds"
+                        android:elevation="6dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/img_earbuds_photo" />
+                </FrameLayout>
 
                 <TextView
                     android:id="@+id/device_name"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="4dp"
                     android:gravity="center"
                     android:maxLines="1"
                     android:ellipsize="end"
-                    android:textColor="@color/on_bg"
+                    android:letterSpacing="0.01"
+                    android:textColor="#FFFFFFFF"
                     android:textSize="22sp"
                     android:textStyle="bold" />
 
@@ -65,59 +77,51 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_horizontal"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="8dp"
                     android:gravity="center_vertical"
                     android:layoutDirection="ltr"
                     android:orientation="horizontal">
-                    <TextView
-                        android:layout_width="15dp"
-                        android:layout_height="15dp"
-                        android:background="@drawable/badge_l"
-                        android:gravity="center"
-                        android:includeFontPadding="false"
-                        android:text="L"
-                        android:textColor="#FF202020"
-                        android:textSize="9sp"
-                        android:textStyle="bold" />
-                    <TextView android:id="@+id/bat_l_value" style="@style/BatText" android:text="—" />
-                    <Space android:layout_width="10dp" android:layout_height="1dp" />
-                    <TextView
-                        android:layout_width="15dp"
-                        android:layout_height="15dp"
-                        android:background="@drawable/badge_r"
-                        android:gravity="center"
-                        android:includeFontPadding="false"
-                        android:text="R"
-                        android:textColor="#FFFFFFFF"
-                        android:textSize="9sp"
-                        android:textStyle="bold" />
-                    <TextView android:id="@+id/bat_r_value" style="@style/BatText" android:text="—" />
-                    <Space android:layout_width="18dp" android:layout_height="1dp" />
-                    <ImageView
-                        android:layout_width="19dp"
-                        android:layout_height="19dp"
-                        android:src="@drawable/ic_case_filled"
-                        android:tint="@color/codec" />
-                    <TextView android:id="@+id/bat_c_value" style="@style/BatText" android:layout_marginStart="5dp" android:text="—" />
+                    <LinearLayout style="@style/BatChip">
+                        <TextView style="@style/BatBadge" android:background="@drawable/badge_l" android:text="L" android:textColor="#FF202020" />
+                        <TextView android:id="@+id/bat_l_value" style="@style/BatText" android:text="—" />
+                    </LinearLayout>
+                    <LinearLayout style="@style/BatChip">
+                        <TextView style="@style/BatBadge" android:background="@drawable/badge_r" android:text="R" android:textColor="#FFFFFFFF" />
+                        <TextView android:id="@+id/bat_r_value" style="@style/BatText" android:text="—" />
+                    </LinearLayout>
+                    <LinearLayout style="@style/BatChip">
+                        <ImageView
+                            android:layout_width="17dp"
+                            android:layout_height="17dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_case_filled"
+                            android:tint="@color/on_bg" />
+                        <TextView android:id="@+id/bat_c_value" style="@style/BatText" android:text="—" />
+                    </LinearLayout>
                     <ImageView
                         android:id="@+id/btn_info"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:layout_marginStart="10dp"
+                        android:layout_width="30dp"
+                        android:layout_height="30dp"
+                        android:layout_marginStart="4dp"
                         android:background="?android:attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/info"
-                        android:padding="1dp"
-                        android:src="@drawable/ic_info"
-                        android:tint="@color/info_icon" />
+                        android:padding="5dp"
+                        android:src="@drawable/ic_refresh"
+                        android:tint="@color/on_bg_secondary" />
                 </LinearLayout>
 
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_horizontal"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/chip_outline"
                     android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:orientation="horizontal"
+                    android:paddingStart="10dp"
+                    android:paddingTop="3dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="3dp">
                     <View
                         android:id="@+id/status_dot"
                         android:layout_width="7dp"
@@ -128,12 +132,10 @@
                         android:id="@+id/status_text"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-condensed"
-                        android:letterSpacing="0.04"
-                        android:textColor="@color/codec"
-                        android:textDirection="ltr"
-                        android:textSize="10sp"
-                        android:textStyle="bold" />
+                        android:fontFamily="@font/heebo_medium"
+                        android:letterSpacing="0.06"
+                        android:textColor="@color/on_bg"
+                        android:textSize="11sp" />
                 </LinearLayout>
 
                 <TextView
@@ -288,6 +290,12 @@
                         <TextView style="@style/CardTitle" android:layout_width="0dp" android:layout_weight="1" android:text="@string/eq_title" />
                         <ImageView android:id="@+id/eq_header_chevron" style="@style/Chevron" />
                     </LinearLayout>
+                    <com.ancwidget.sony.EqChartView
+                        android:id="@+id/eq_mini"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginTop="6dp"
+                        android:importantForAccessibility="no" />
                     <LinearLayout
                         android:id="@+id/eq_pill"
                         android:layout_width="match_parent"
@@ -397,13 +405,17 @@
                     android:layout_gravity="center_horizontal"
                     android:layout_marginTop="16dp"
                     android:layout_marginBottom="8dp"
-                    android:background="@drawable/btn_outline"
-                    android:paddingStart="18dp"
-                    android:paddingTop="8dp"
+                    android:background="@drawable/btn_ghost"
+                    android:drawableStart="@drawable/ic_edit"
+                    android:drawablePadding="8dp"
+                    android:drawableTint="@color/on_bg"
+                    android:gravity="center_vertical"
+                    android:paddingStart="16dp"
+                    android:paddingTop="9dp"
                     android:paddingEnd="18dp"
-                    android:paddingBottom="8dp"
+                    android:paddingBottom="9dp"
                     android:text="@string/edit_home"
-                    android:textColor="@color/accent"
+                    android:textColor="@color/on_bg"
                     android:textSize="14sp" />
             </LinearLayout>
         </ScrollView>
@@ -515,6 +527,7 @@
 
                 <LinearLayout
                     android:id="@+id/eq_dots"
+                    android:layoutDirection="ltr"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center_horizontal"
@@ -602,6 +615,14 @@
                     <ImageView style="@style/Chevron" />
                 </LinearLayout>
 
+                <LinearLayout android:id="@+id/row_about" style="@style/RowCard">
+                    <LinearLayout style="@style/RowText">
+                        <TextView style="@style/CardTitle" android:text="@string/about_title" />
+                        <TextView style="@style/RowSub" android:text="@string/about_sub" />
+                    </LinearLayout>
+                    <ImageView style="@style/Chevron" />
+                </LinearLayout>
+
                 <LinearLayout android:id="@+id/row_log" style="@style/RowCard">
                     <LinearLayout style="@style/RowText">
                         <TextView style="@style/CardTitle" android:text="@string/log_title" />
@@ -663,6 +684,7 @@
         android:layout_width="match_parent"
         android:layout_height="62dp"
         android:background="@color/nav_bg"
+        android:elevation="12dp"
         android:orientation="horizontal">
         <LinearLayout android:id="@+id/nav_device" style="@style/NavItem">
             <ImageView android:id="@+id/nav_device_icon" style="@style/NavIcon" android:src="@drawable/ic_nav_device" />

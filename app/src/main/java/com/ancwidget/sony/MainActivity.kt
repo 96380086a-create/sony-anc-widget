@@ -61,6 +61,8 @@ class MainActivity : Activity(), Host {
     private lateinit var eqChart: EqChartView
     private lateinit var eqDots: LinearLayout
     private lateinit var eqEdit: TextView
+    private lateinit var eqMini: EqChartView
+    private lateinit var modeLabels: Map<AncMode, TextView>
 
     private var binding = false
     private val token = Any()
@@ -87,6 +89,7 @@ class MainActivity : Activity(), Host {
         val host = findViewById<android.widget.FrameLayout>(R.id.page_stack)
         host.removeAllViews()
         host.addView(root)
+        slideIn(root, forward = true)
         screen.onShow?.invoke(this)   // reset screen state before the first draw
         renderStack()
         updateVisibility()
@@ -98,9 +101,19 @@ class MainActivity : Activity(), Host {
         stack.removeAt(stack.size - 1)
         val host = findViewById<android.widget.FrameLayout>(R.id.page_stack)
         host.removeAllViews()
-        stack.lastOrNull()?.let { host.addView(it.root) }
+        stack.lastOrNull()?.let { host.addView(it.root); slideIn(it.root, forward = false) }
         renderStack()
         updateVisibility()
+    }
+
+    /** Pages slide in from the reading direction: from the left when going forward in Hebrew. */
+    private fun slideIn(v: View, forward: Boolean) {
+        val rtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val dir = (if (forward) 1 else -1) * (if (rtl) -1 else 1)
+        v.alpha = 0f
+        v.translationX = dir * 40 * resources.displayMetrics.density
+        v.animate().alpha(1f).translationX(0f).setDuration(230)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(1.8f)).start()
     }
 
     private fun renderStack() {
@@ -121,14 +134,14 @@ class MainActivity : Activity(), Host {
     }
 
     override fun choose(title: String, options: List<String>, onPick: (Int) -> Unit) {
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+        AlertDialog.Builder(this, R.style.AppDialog)
             .setTitle(title)
             .setItems(options.toTypedArray()) { _, i -> onPick(i) }
             .show()
     }
 
     override fun confirm(title: String, message: String, yes: String, onYes: () -> Unit) {
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+        AlertDialog.Builder(this, R.style.AppDialog)
             .setTitle(title)
             .setMessage(message)
             .setPositiveButton(yes) { _, _ -> onYes() }
@@ -137,6 +150,14 @@ class MainActivity : Activity(), Host {
     }
     private var eqIndex = 0
     private var eqEditing = false
+
+    /** The whole app runs in Hebrew, right to left, whatever language the phone is set to. */
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        val cfg = android.content.res.Configuration()
+        cfg.setLocale(java.util.Locale.forLanguageTag("he-IL"))
+        applyOverrideConfiguration(cfg)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -173,6 +194,13 @@ class MainActivity : Activity(), Host {
         eqChart = findViewById(R.id.eq_chart)
         eqDots = findViewById(R.id.eq_dots)
         eqEdit = findViewById(R.id.eq_edit)
+        eqMini = findViewById(R.id.eq_mini)
+        eqMini.compact = true
+        modeLabels = mapOf(
+            AncMode.NOISE_CANCELLING to findViewById(R.id.mode_nc_label),
+            AncMode.AMBIENT to findViewById(R.id.mode_ambient_label),
+            AncMode.OFF to findViewById(R.id.mode_off_label),
+        )
 
         // --- Ambient sound control
         ancButtons = listOf(
@@ -248,6 +276,7 @@ class MainActivity : Activity(), Host {
         findViewById<View>(R.id.listening_header).setOnClickListener { push(Screens.listening()) }
         findViewById<View>(R.id.adaptive_card).setOnClickListener { push(Screens.adaptive()) }
         findViewById<View>(R.id.row_widget).setOnClickListener { pinWidget() }
+        findViewById<View>(R.id.row_about).setOnClickListener { push(Screens.about()) }
         findViewById<View>(R.id.row_tile).setOnClickListener { addTile() }
         findViewById<View>(R.id.row_log).setOnClickListener {
             val show = logBody.visibility != View.VISIBLE
@@ -428,7 +457,7 @@ class MainActivity : Activity(), Host {
     // ---------------------------------------------------------------- header actions
 
     private fun confirmPowerOff() {
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+        AlertDialog.Builder(this, R.style.AppDialog)
             .setTitle(R.string.power_off_title)
             .setMessage(R.string.power_off_msg)
             .setPositiveButton(R.string.power_off_yes) { _, _ ->
@@ -519,7 +548,7 @@ class MainActivity : Activity(), Host {
             Toast.makeText(this, R.string.err_no_device, Toast.LENGTH_LONG).show(); return
         }
         val names = list.map { (it.name ?: it.address) }.toTypedArray()
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+        AlertDialog.Builder(this, R.style.AppDialog)
             .setTitle(R.string.choose_device)
             .setItems(names) { _, which ->
                 val changed = Settings.deviceAddress(this) != list[which].address
@@ -639,7 +668,7 @@ class MainActivity : Activity(), Host {
 
         // Codec / connection line under the battery
         val codecLine = listOfNotNull(codecName(st.codec), if (st.dseeShown) dseeName(st.dseeType) else null)
-            .joinToString("  ")
+            .joinToString("  ·  ")
         val (dot, text) = when (st.link) {
             LinkState.CONNECTED -> R.drawable.dot_green to codecLine.ifEmpty { getString(R.string.status_connected) }
             LinkState.CONNECTING -> R.drawable.dot_amber to getString(R.string.status_connecting)
@@ -660,6 +689,11 @@ class MainActivity : Activity(), Host {
         // Ambient sound control
         val shown = st.pendingMode ?: st.mode
         for ((mode, icon) in ancButtons) circle(icon, mode == shown)
+        for ((mode, label) in modeLabels) {
+            val on = mode == shown
+            label.setTextColor(getColor(if (on) R.color.accent else R.color.text_primary))
+            label.typeface = resources.getFont(if (on) R.font.heebo_bold else R.font.heebo_regular)
+        }
         ambientCard.visibility = if (shown == AncMode.AMBIENT || ambientExpanded) View.VISIBLE else View.GONE
         val rtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
         findViewById<View>(R.id.anc_header_chevron).rotation =
@@ -683,6 +717,7 @@ class MainActivity : Activity(), Host {
         // Equalizer card
         val preset = EqPresets.byCode(st.eqPreset) ?: EqPresets.all[0]
         eqPillText.setText(preset.name)
+        eqMini.bands = if (st.eqPreset == preset.code) st.eqBands else preset.defaults
 
         // Adaptive sound control
         findViewById<TextView>(R.id.adaptive_value).text = if (Adaptive.isEnabled(this))
@@ -738,7 +773,15 @@ class MainActivity : Activity(), Host {
     }
 
     private fun circle(icon: ImageView, selected: Boolean) {
+        val was = icon.tag as? Boolean
+        icon.tag = selected
         icon.setBackgroundResource(if (selected) R.drawable.circle_on else R.drawable.circle_off)
         icon.setColorFilter(getColor(if (selected) R.color.on_accent else R.color.text_primary))
+        if (selected && was == false) {
+            // small "pop" when a mode becomes active
+            icon.scaleX = 0.82f; icon.scaleY = 0.82f
+            icon.animate().scaleX(1f).scaleY(1f).setDuration(260)
+                .setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start()
+        }
     }
 }

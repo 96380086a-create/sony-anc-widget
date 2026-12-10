@@ -126,7 +126,23 @@ object Screens {
         "gestureTest" -> gestureTest()
         "gs" -> generalSetting(0xD1)
         "widgets" -> widgetPreview()
+        "about" -> about()
         else -> null
+    }
+
+    fun about() = Screen("אודות") { _ ->
+        image(R.mipmap.ic_launcher, 96)
+        title(ctx.getString(R.string.app_name), top = 4)
+        note("גרסה ${Updater.currentVersionName(ctx)}", top = 2)
+        paragraph("שליטה באוזניות WF-1000XM6 מהטלפון, מהווידג'ט ומלוח ההגדרות המהירות. האפליקציה אינה של Sony ואינה קשורה אליה.")
+        heading("גופן")
+        paragraph("הטקסט באפליקציה מוצג בגופן Heebo, שמופץ ברישיון SIL Open Font License 1.1.", top = 4)
+        val license = try {
+            ctx.resources.openRawResource(R.raw.ofl_heebo).bufferedReader().use { it.readText() }
+        } catch (_: Exception) { "" }
+        if (license.isNotEmpty()) {
+            note(license, top = 10)
+        }
     }
 
     private fun widgetPreview() = Screen("וידג'טים") { _ ->

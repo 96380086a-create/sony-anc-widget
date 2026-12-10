@@ -20,7 +20,7 @@ shot() {
 }
 for s in home homeAmbient menu eq eqEdit allOpen autoAmbient stc editHome listening room dsee connection \
          sourceSwitch touch ncToggle headGesture autoPause voiceAssist batterySafe caringCharge autoOff selfVoice \
-         voiceGuide adaptive activity findEq fitTest devices gestureTest gs widgets; do
+         voiceGuide adaptive activity findEq fitTest devices gestureTest gs widgets about; do
   shot "$s"
 done
 # A dialog (sensitivity chooser) and the overflow menu

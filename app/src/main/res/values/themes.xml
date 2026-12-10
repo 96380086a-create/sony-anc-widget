@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="AppBase" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/nav_bg</item>
@@ -11,6 +11,27 @@
         <item name="android:colorControlActivated">@color/accent</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:fontFamily">@font/heebo</item>
+        <item name="android:textDirection">locale</item>
+        <item name="android:alertDialogTheme">@style/AppDialog</item>
+        <item name="android:popupMenuStyle">@style/AppPopup</item>
+    </style>
+
+    <style name="AppTheme" parent="AppBase" />
+
+    <!-- Dialogs: same font and accent as the app, rounded light sheet -->
+    <style name="AppDialog" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:fontFamily">@font/heebo</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorPrimary">@color/accent</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:windowBackground">@drawable/dialog_bg</item>
+        <item name="android:textDirection">locale</item>
+    </style>
+
+    <style name="AppPopup" parent="android:Widget.Material.Light.PopupMenu">
+        <item name="android:popupBackground">@drawable/popup_bg</item>
+        <item name="android:popupElevation">8dp</item>
     </style>
 
     <style name="Page">
@@ -44,10 +65,11 @@
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textColor">@color/on_bg</item>
-        <item name="android:textSize">17sp</item>
-        <item name="android:layout_marginTop">18dp</item>
-        <item name="android:layout_marginStart">4dp</item>
-        <item name="android:layout_marginBottom">2dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">@font/heebo_medium</item>
+        <item name="android:layout_marginTop">20dp</item>
+        <item name="android:layout_marginStart">6dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
     </style>
 
     <style name="Card">
@@ -56,10 +78,11 @@
         <item name="android:background">@drawable/card_bg</item>
         <item name="android:paddingStart">16dp</item>
         <item name="android:paddingEnd">16dp</item>
-        <item name="android:paddingTop">12dp</item>
-        <item name="android:paddingBottom">12dp</item>
-        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:paddingTop">14dp</item>
+        <item name="android:paddingBottom">14dp</item>
+        <item name="android:layout_marginTop">8dp</item>
         <item name="android:orientation">vertical</item>
+        <item name="android:elevation">2dp</item>
     </style>
 
     <!-- A whole card that is one tappable row: "Title  >" -->
@@ -73,7 +96,8 @@
         <item name="android:paddingEnd">12dp</item>
         <item name="android:paddingTop">9dp</item>
         <item name="android:paddingBottom">9dp</item>
-        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:elevation">2dp</item>
         <item name="android:orientation">horizontal</item>
         <item name="android:gravity">center_vertical</item>
         <item name="android:clickable">true</item>
@@ -90,16 +114,17 @@
     <style name="CardTitle">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textColor">@color/ink</item>
         <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">@font/heebo_medium</item>
     </style>
 
     <style name="RowSub">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">2dp</item>
-        <item name="android:textColor">@color/text_secondary</item>
-        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/accent_text</item>
+        <item name="android:textSize">13sp</item>
     </style>
 
     <style name="Chevron">
@@ -107,7 +132,7 @@
         <item name="android:layout_height">18dp</item>
         <item name="android:layout_marginStart">8dp</item>
         <item name="android:src">@drawable/ic_chevron_end</item>
-        <item name="android:tint">@color/text_primary</item>
+        <item name="android:tint">@color/chevron</item>
     </style>
 
     <style name="ModeCol">
@@ -124,9 +149,9 @@
     </style>
 
     <style name="ModeCircle">
-        <item name="android:layout_width">36dp</item>
-        <item name="android:layout_height">36dp</item>
-        <item name="android:padding">8dp</item>
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:padding">12dp</item>
         <item name="android:background">@drawable/circle_off</item>
         <item name="android:tint">@color/text_primary</item>
     </style>
@@ -134,10 +159,10 @@
     <style name="ModeLabel">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">5dp</item>
+        <item name="android:layout_marginTop">4dp</item>
         <item name="android:gravity">center</item>
         <item name="android:textColor">@color/text_primary</item>
-        <item name="android:textSize">12sp</item>
+        <item name="android:textSize">13sp</item>
         <item name="android:maxLines">2</item>
     </style>
 
@@ -159,9 +184,32 @@
     <style name="BatText">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginStart">4dp</item>
-        <item name="android:textColor">@color/on_bg</item>
-        <item name="android:textSize">16sp</item>
+        <item name="android:layout_marginStart">6dp</item>
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">@font/heebo_medium</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <style name="BatChip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">30dp</item>
+        <item name="android:layout_marginStart">3dp</item>
+        <item name="android:layout_marginEnd">3dp</item>
+        <item name="android:background">@drawable/chip_fill</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">7dp</item>
+        <item name="android:paddingEnd">11dp</item>
+    </style>
+
+    <style name="BatBadge">
+        <item name="android:layout_width">17dp</item>
+        <item name="android:layout_height">17dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:textStyle">bold</item>
     </style>
 
     <style name="NavItem">
@@ -189,6 +237,7 @@
         <item name="android:layout_marginTop">3dp</item>
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">@font/heebo_medium</item>
     </style>
 
     <style name="UpdateBar" parent="@android:style/Widget.Material.ProgressBar.Horizontal">

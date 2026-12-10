@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- In the spirit of Sony | Sound Connect: grey canvas, light cards, indigo accent -->
-    <color name="bg">#FF5F6060</color>
+    <color name="bg">#FF636464</color>
+    <color name="bg_bottom">#FF4D4E4E</color>
     <color name="on_bg">#FFE4E6E6</color>
     <color name="on_bg_secondary">#FFC2C5C5</color>
-    <color name="surface">#FFEAEBEB</color>
+    <color name="surface">#FFEDEEEE</color>
     <color name="surface_2">#FFDFE1E1</color>
     <color name="nav_bg">#FFEEF1F1</color>
     <color name="ring">#FFC4C7C7</color>
@@ -25,7 +26,15 @@
     <color name="amber">#FFD99A1E</color>
     <color name="red">#FFC0392B</color>
     <color name="error_bg">#FFF6DCD9</color>
-    <color name="page_light">#FFF8FAFA</color>
+    <color name="page_light">#FFF1F3F4</color>
+    <color name="card_white">#FFFFFFFF</color>
+    <color name="hairline">#FFE6E8E9</color>
+    <color name="caption">#FF6B6F71</color>
+    <color name="chevron">#FF9EA2A4</color>
+    <color name="accent_text">#FF4A5FB5</color>
+    <color name="chip_bg">#26000000</color>
+    <color name="chip_stroke">#33FFFFFF</color>
+    <color name="halo">#404058B1</color>
     <color name="ink">#FF202020</color>
     <color name="ink_soft">#FF3A3D3E</color>
     <color name="codec">#FFCFCFCF</color>

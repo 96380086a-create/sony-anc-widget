@@ -28,6 +28,8 @@
     <string name="auto_ambient_sens">רגישות לשינויי רעש</string>
     <string name="stc_title">דיבור לשיחה (Speak-to-Chat)</string>
     <string name="edit_home">עריכת מסך הבית</string>
+    <string name="about_title">אודות</string>
+    <string name="about_sub">גרסה, גופן ורישיונות</string>
     <string name="section_shortcuts">קיצורי דרך</string>
     <string name="add_widget">הוספת ווידג׳ט למסך הבית</string>
     <string name="add_widget_desc">מעבר מהיר בין המצבים</string>
@@ -43,8 +45,8 @@
     <string name="bat_left">שמאל</string>
     <string name="bat_right">ימין</string>
     <string name="bat_case">מארז</string>
-    <string name="bat_left_short">L %1$d%%</string>
-    <string name="bat_right_short">R %1$d%%</string>
+    <string name="bat_left_short">שמאל %1$d%%</string>
+    <string name="bat_right_short">ימין %1$d%%</string>
     <string name="bat_case_short">מארז %1$d%%</string>
     <string name="pct">%1$d%%</string>
     <string name="pct_charging">⚡%1$d%%</string>
@@ -88,11 +90,11 @@
     <string name="eq_title">אקולייזר</string>
     <string name="eq_intro">בחירת פריסט לפי סגנון משנה את אופן השמעת הצליל ואת התחושה של המוזיקה.</string>
     <string name="eq_off">כבוי</string>
-    <string name="eq_heavy">Heavy</string>
-    <string name="eq_clear">Clear</string>
-    <string name="eq_hard">Hard</string>
-    <string name="eq_soft">Soft</string>
-    <string name="eq_game">Game</string>
+    <string name="eq_heavy">בס עוצמתי</string>
+    <string name="eq_clear">צלול</string>
+    <string name="eq_hard">דינמי</string>
+    <string name="eq_soft">רך</string>
+    <string name="eq_game">משחקים</string>
     <string name="eq_manual">ידני</string>
     <string name="eq_custom1">מותאם 1</string>
     <string name="eq_custom2">מותאם 2</string>

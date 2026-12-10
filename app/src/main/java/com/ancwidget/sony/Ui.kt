@@ -52,11 +52,33 @@ class Ui(val host: Host, val body: LinearLayout) {
         this.text = text
         textSize = sp
         setTextColor(color)
-        if (bold) typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        if (bold) setTypeface(typeface, Typeface.BOLD)
         setLineSpacing(0f, 1.08f)
     }
 
-    private fun add(v: View, params: LinearLayout.LayoutParams = lp()) { body.addView(v, params) }
+    /** Where views go: the page body, or the card of the section being built. */
+    private var target: LinearLayout = body
+    /** Card that collects consecutive list items (rows, options) into one rounded group. */
+    private var group: LinearLayout? = null
+
+    private fun add(v: View, params: LinearLayout.LayoutParams = lp()) { group = null; target.addView(v, params) }
+
+    private fun newCard() = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        background = ctx.getDrawable(R.drawable.card_white)
+        clipToOutline = true
+    }
+
+    private fun cardLp(top: Int = 8) = lp().apply { setMargins(dp(12), dp(top), dp(12), 0) }
+
+    /** Adds a list item; outside a section, consecutive items share one rounded card. */
+    private fun addGrouped(v: View) {
+        if (target !== body) { target.addView(v, lp()); return }
+        val g = group ?: newCard().also { body.addView(it, cardLp()); group = it }
+        if (g.childCount > 0) g.addView(View(ctx).apply { setBackgroundColor(c(R.color.hairline)) },
+            lp(h = maxOf(1, dp(0.6f))).apply { marginStart = dp(16); marginEnd = dp(16) })
+        g.addView(v, lp())
+    }
 
     private fun selectable(): android.graphics.drawable.Drawable? {
         val tv = android.util.TypedValue()
@@ -73,7 +95,10 @@ class Ui(val host: Host, val body: LinearLayout) {
         add(tv(text, 13f, c(R.color.text_secondary)).apply { setPadding(dp(20), dp(top), dp(20), 0) })
 
     fun heading(text: CharSequence, top: Int = 20) =
-        add(tv(text, 15f, c(R.color.ink), bold = true).apply { setPadding(dp(20), dp(top), dp(20), dp(4)) })
+        add(tv(text, 14f, c(R.color.caption)).apply {
+            typeface = ctx.resources.getFont(R.font.heebo_medium)
+            setPadding(dp(24), dp(top), dp(24), dp(2))
+        })
 
     fun divider(top: Int = 0, start: Int = 0) {
         val v = View(ctx).apply { setBackgroundColor(0xFFE3E5E5.toInt()) }
@@ -99,27 +124,44 @@ class Ui(val host: Host, val body: LinearLayout) {
 
     /** Collapsible category header (blue icon + title + chevron), with its rows when open. */
     fun section(key: String, icon: Int, title: String, open: Boolean = key in host.expanded, rows: Ui.() -> Unit) {
+        val card = newCard()
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setPadding(dp(14), dp(12), dp(16), dp(12))
             background = selectable()
             setOnClickListener {
                 if (key in host.expanded) host.expanded.remove(key) else host.expanded.add(key)
                 host.refresh()
             }
         }
-        row.addView(ImageView(ctx).apply { setImageResource(icon); setColorFilter(c(R.color.accent)) }, LinearLayout.LayoutParams(dp(20), dp(20)))
-        row.addView(tv(title, 15f, c(R.color.accent)).apply { setPadding(dp(12), 0, dp(8), 0) },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(ImageView(ctx).apply {
+            setImageResource(icon)
+            setColorFilter(c(R.color.accent))
+            background = ctx.getDrawable(R.drawable.icon_tile)
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+        }, LinearLayout.LayoutParams(dp(34), dp(34)))
+        row.addView(tv(title, 15.5f, c(R.color.ink)).apply {
+            typeface = ctx.resources.getFont(R.font.heebo_medium)
+            setPadding(dp(12), 0, dp(8), 0)
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(ImageView(ctx).apply {
             setImageResource(R.drawable.ic_chevron_down)
-            setColorFilter(c(R.color.accent))
+            setColorFilter(c(R.color.text_secondary))
             rotation = if (open) 180f else 0f
-        }, LinearLayout.LayoutParams(dp(16), dp(16)))
-        add(row)
-        if (open) rows()
-        divider()
+        }, LinearLayout.LayoutParams(dp(18), dp(18)))
+        card.addView(row, lp())
+        group = null
+        body.addView(card, cardLp(if (body.childCount == 0) 12 else 8))
+        if (open) {
+            card.addView(View(ctx).apply { setBackgroundColor(c(R.color.hairline)) }, lp(h = maxOf(1, dp(0.6f))))
+            val saved = target
+            target = card
+            rows()
+            target = saved
+            card.addView(View(ctx), lp(h = dp(4)))
+        }
+        group = null
     }
 
     /** Settings row: title, current value underneath, chevron. */
@@ -127,8 +169,8 @@ class Ui(val host: Host, val body: LinearLayout) {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(10), dp(14), dp(10))
-            minimumHeight = dp(52)
+            setPadding(dp(18), dp(11), dp(14), dp(11))
+            minimumHeight = dp(54)
             if (onClick != null) {
                 background = selectable()
                 setOnClickListener { onClick() }
@@ -136,13 +178,13 @@ class Ui(val host: Host, val body: LinearLayout) {
         }
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         col.addView(tv(title, 15f, c(R.color.ink)))
-        if (!value.isNullOrEmpty()) col.addView(tv(value, 13f, c(R.color.text_secondary)).apply { setPadding(0, dp(2), 0, 0) })
+        if (!value.isNullOrEmpty()) col.addView(tv(value, 13f, c(R.color.accent_text)).apply { setPadding(0, dp(2), 0, 0) })
         row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         if (onClick != null) row.addView(ImageView(ctx).apply {
             setImageResource(R.drawable.ic_chevron_end)
-            setColorFilter(c(R.color.text_secondary))
+            setColorFilter(c(R.color.chevron))
         }, LinearLayout.LayoutParams(dp(16), dp(16)))
-        add(row)
+        addGrouped(row)
     }
 
     /** Grey rounded box with a title and a switch, used at the top of on/off screens. */
@@ -150,23 +192,24 @@ class Ui(val host: Host, val body: LinearLayout) {
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = ctx.getDrawable(R.drawable.toggle_box_bg)
-            setPadding(dp(16), dp(12), dp(12), dp(12))
+            background = ctx.getDrawable(R.drawable.card_white)
+            setPadding(dp(18), dp(14), dp(14), dp(14))
         }
-        box.addView(tv(title, 15f, c(R.color.ink), bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        box.addView(tv(title, 16f, c(R.color.ink)).apply { typeface = ctx.resources.getFont(R.font.heebo_medium) },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val sw = Switch(ctx)
         sw.isChecked = checked
         sw.setOnCheckedChangeListener { _, v -> onChange(v) }
         box.setOnClickListener { sw.toggle() }
         box.addView(sw)
-        add(box, lp().apply { setMargins(dp(14), dp(10), dp(14), dp(4)) })
+        add(box, lp().apply { setMargins(dp(12), dp(12), dp(12), dp(4)) })
     }
 
     /** Radio option with optional description. */
     fun radio(title: String, desc: String? = null, selected: Boolean, onClick: () -> Unit) {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(18), dp(10), dp(20), dp(10))
+            setPadding(dp(16), dp(12), dp(18), dp(12))
             background = selectable()
             setOnClickListener { onClick() }
         }
@@ -176,7 +219,7 @@ class Ui(val host: Host, val body: LinearLayout) {
         col.addView(tv(title, 15f, c(R.color.ink)))
         if (!desc.isNullOrEmpty()) col.addView(tv(desc, 13f, c(R.color.ink_soft)).apply { setPadding(0, dp(3), 0, 0) })
         row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        add(row)
+        addGrouped(row)
     }
 
     fun check(title: String, checked: Boolean, onClick: () -> Unit) {
@@ -190,7 +233,7 @@ class Ui(val host: Host, val body: LinearLayout) {
         row.addView(View(ctx).apply { setBackgroundResource(if (checked) R.drawable.check_on else R.drawable.check_off) },
             LinearLayout.LayoutParams(dp(18), dp(18)))
         row.addView(tv(title, 15f, c(R.color.ink)).apply { setPadding(dp(16), 0, 0, 0) })
-        add(row)
+        addGrouped(row)
     }
 
     /** Row for arranging a list: checkbox + title, then move-up / move-down buttons. */
@@ -231,7 +274,7 @@ class Ui(val host: Host, val body: LinearLayout) {
         }
         row.addView(arrow(true, canUp, onUp), LinearLayout.LayoutParams(dp(42), dp(42)))
         row.addView(arrow(false, canDown, onDown), LinearLayout.LayoutParams(dp(42), dp(42)))
-        add(row)
+        addGrouped(row)
     }
 
     /** Gesture explanation row: grey tile with dots, gesture name, what it does. */
@@ -251,12 +294,13 @@ class Ui(val host: Host, val body: LinearLayout) {
         col.addView(tv(name, 15f, c(R.color.ink)))
         col.addView(tv(action, 13f, c(R.color.ink_soft)))
         row.addView(col)
-        add(row)
+        addGrouped(row)
     }
 
     /** Two tabs (e.g. Left / Right) with an underline under the selected one. */
     fun tabs(labels: List<Pair<String, Int>>, selected: Int, onSelect: (Int) -> Unit) {
-        val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        // Left earbud on the left, right earbud on the right, as they are worn
+        val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
         labels.forEachIndexed { i, (label, badge) ->
             val t = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -414,6 +458,7 @@ class Ui(val host: Host, val body: LinearLayout) {
                 setBackgroundColor(ctx.getColor(R.color.page_light))
             }
             val bar = LinearLayout(ctx).apply {
+                setBackgroundColor(ctx.getColor(R.color.page_light))
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(6), 0, dp(12), 0)
@@ -429,7 +474,8 @@ class Ui(val host: Host, val body: LinearLayout) {
             }, LinearLayout.LayoutParams(dp(48), dp(48)))
             bar.addView(TextView(ctx).apply {
                 text = title
-                textSize = 17f
+                textSize = 19f
+                typeface = ctx.resources.getFont(R.font.heebo_medium)
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setTextColor(ctx.getColor(R.color.ink))
