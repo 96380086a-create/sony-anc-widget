@@ -19,6 +19,23 @@
 
     <style name="AppTheme" parent="AppBase" />
 
+    <style name="BigButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/btn_filled</item>
+        <item name="android:gravity">center</item>
+        <item name="android:fontFamily">@font/heebo_medium</item>
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="BigButtonGhost" parent="BigButton">
+        <item name="android:background">@drawable/btn_ghost</item>
+        <item name="android:textColor">@color/on_bg</item>
+    </style>
+
     <!-- Dialogs: same font and accent as the app, rounded light sheet -->
     <style name="AppDialog" parent="android:Theme.Material.Light.Dialog.Alert">
         <item name="android:fontFamily">@font/heebo</item>

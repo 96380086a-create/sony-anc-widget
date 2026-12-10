@@ -28,6 +28,16 @@
     <string name="auto_ambient_sens">רגישות לשינויי רעש</string>
     <string name="stc_title">דיבור לשיחה (Speak-to-Chat)</string>
     <string name="edit_home">עריכת מסך הבית</string>
+    <string name="offline_title">האוזניות לא מחוברות לטלפון</string>
+    <string name="offline_text">הוצא את האוזניות מהמארז או הדלק אותן, וודא שהן מחוברות לטלפון ב־Bluetooth. אחר כך הקש על \"התחברות\".</string>
+    <string name="offline_bt_off">ה־Bluetooth בטלפון כבוי</string>
+    <string name="offline_bt_off_text">כדי לשלוט באוזניות צריך להדליק את ה־Bluetooth.</string>
+    <string name="offline_no_device">לא נמצאו אוזניות מצומדות</string>
+    <string name="offline_no_device_text">צמד קודם את האוזניות לטלפון בהגדרות ה־Bluetooth, ואז חזור לכאן.</string>
+    <string name="offline_connect">התחברות</string>
+    <string name="offline_switch">החלפת אוזניות</string>
+    <string name="offline_bt_settings">פתיחת הגדרות ה־Bluetooth</string>
+    <string name="offline_failed">לא הצלחתי להתחבר. ודא שהאוזניות מחוץ למארז וקרובות לטלפון.</string>
     <string name="w_ambient">קול סביבתי</string>
     <string name="w_ambient_down">הנמכת קול הסביבה</string>
     <string name="w_ambient_up">הגברת קול הסביבה</string>

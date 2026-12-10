@@ -20,9 +20,15 @@ shot() {
 }
 for s in home homeAmbient menu eq eqEdit allOpen autoAmbient stc editHome listening room dsee connection \
          sourceSwitch touch touchR ncToggle headGesture autoPause voiceAssist batterySafe caringCharge autoOff selfVoice \
-         voiceGuide adaptive activity findEq fitTest devices gestureTest gs widgets about dialog popup confirm; do
+         voiceGuide adaptive activity findEq fitTest devices gestureTest gs widgets about dialog popup confirm offline connecting; do
   shot "$s"
 done
+# The earbuds rising when the app opens: frames with animations switched on
+adb shell settings put global animator_duration_scale 1
+adb shell am force-stop $PKG
+adb shell am start -n $PKG/.MainActivity --ez demo true --es screen home >/dev/null
+for i in 1 2 3 4 5 6 7 8; do adb exec-out screencap -p > "shots/rise_$i.png"; done
+adb shell settings put global animator_duration_scale 0
 # A dialog (sensitivity chooser) and the overflow menu
 adb shell am force-stop $PKG
 adb shell am start -W -n $PKG/.MainActivity --ez demo true --es screen home >/dev/null

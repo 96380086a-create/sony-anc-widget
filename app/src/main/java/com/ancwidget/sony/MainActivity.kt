@@ -48,6 +48,21 @@ class MainActivity : Activity(), Host {
     private lateinit var stcSwitch: Switch
     private lateinit var stcValue: TextView
     private lateinit var shortcutsBox: LinearLayout
+    private lateinit var homeContent: View
+    private lateinit var offlineView: View
+    private lateinit var offlineProgress: View
+    private lateinit var heroL: View
+    private lateinit var heroR: View
+    private lateinit var heroGlow: View
+
+    /** Is the phone connected to the earbuds over Bluetooth? null = not known (yet). */
+    private var btLinked: Boolean? = null
+    private var btOn = true
+    private var hasTarget = true
+    private var connectingUntil = 0L
+    private var wasOffline: Boolean? = null
+    private var demoLinked: Boolean? = null
+    private val floaters = ArrayList<android.animation.Animator>()
     private lateinit var errorText: TextView
     private lateinit var logText: TextView
     private lateinit var logBody: View
@@ -188,6 +203,12 @@ class MainActivity : Activity(), Host {
         stcSwitch = findViewById(R.id.stc_switch)
         stcValue = findViewById(R.id.stc_value)
         shortcutsBox = findViewById(R.id.shortcuts_box)
+        homeContent = findViewById(R.id.home_content)
+        offlineView = findViewById(R.id.offline_view)
+        offlineProgress = findViewById(R.id.offline_progress)
+        heroL = findViewById(R.id.hero_l)
+        heroR = findViewById(R.id.hero_r)
+        heroGlow = findViewById(R.id.hero_glow)
         errorText = findViewById(R.id.error_text)
         logText = findViewById(R.id.log_text)
         logBody = findViewById(R.id.log_body)
@@ -258,6 +279,19 @@ class MainActivity : Activity(), Host {
 
         // --- Header buttons
         findViewById<View>(R.id.btn_power).setOnClickListener { confirmPowerOff() }
+
+        // --- "not connected" screen
+        findViewById<View>(R.id.btn_connect).setOnClickListener {
+            if (!btOn || !hasTarget) { openBluetoothSettings(); return@setOnClickListener }
+            connectingUntil = System.currentTimeMillis() + 15_000
+            render(StateStore.get(this))
+            if (!AncController.demo) {
+                AncController.hold(token)
+                AncController.execute(this, AncController.Action.Refresh)
+            }
+        }
+        findViewById<View>(R.id.btn_switch).setOnClickListener { chooseDevice() }
+        findViewById<View>(R.id.btn_bt_settings).setOnClickListener { openBluetoothSettings() }
         findViewById<View>(R.id.btn_more).setOnClickListener { showMoreMenu(it) }
         findViewById<View>(R.id.btn_info).setOnClickListener { AncController.execute(this, AncController.Action.Refresh) }
         findViewById<View>(R.id.hero).setOnClickListener { AncController.execute(this, AncController.Action.Refresh) }
@@ -316,6 +350,8 @@ class MainActivity : Activity(), Host {
                 choose(getString(R.string.auto_ambient_sens), Screens.sensNames, 0) {}
             }, 600)
             "popup" -> window.decorView.postDelayed({ showMoreMenu(findViewById(R.id.btn_more)) }, 600)
+            "offline" -> demoLinked = false
+            "connecting" -> { demoLinked = false; connectingUntil = System.currentTimeMillis() + 60_000 }
             "confirm" -> window.decorView.postDelayed({ confirmPowerOff() }, 600)
             "menu" -> selectTab(Page.MENU)
             "allOpen" -> { expanded.addAll(Screens.sectionKeys); push(Screens.allSettings()) }
@@ -328,11 +364,15 @@ class MainActivity : Activity(), Host {
     override fun onResume() {
         super.onResume()
         AncController.addListener(listener)
+        registerBluetoothWatch()
         render(StateStore.get(this))
         updateDeviceName()
-        if (!AncController.demo && AncController.hasPermission(this)) {
-            AncController.hold(token)
-            AncController.execute(this, AncController.Action.Refresh)
+        // Connect only when the phone is connected to the earbuds (or when that can't be told)
+        checkBluetooth { linked ->
+            if (linked != false && !AncController.demo && AncController.hasPermission(this)) {
+                AncController.hold(token)
+                AncController.execute(this, AncController.Action.Refresh)
+            }
         }
         // Screens that stop something when hidden (e.g. gesture practice mode) restart it on return
         if (resumedOnce) stack.lastOrNull()?.screen?.let { if (it.onHide != null) it.onShow?.invoke(this) }
@@ -342,6 +382,8 @@ class MainActivity : Activity(), Host {
     private var resumedOnce = false
 
     override fun onPause() {
+        stopFloat()
+        unregisterBluetoothWatch()
         stack.lastOrNull()?.screen?.onHide?.invoke(this)
         AncController.removeListener(listener)
         AncController.release(token)
@@ -566,6 +608,7 @@ class MainActivity : Activity(), Host {
                 Settings.setDeviceAddress(this, list[which].address)
                 updateDeviceName()
                 if (changed) AncController.dropConnection()
+                checkBluetooth()
                 AncController.execute(this, AncController.Action.Refresh)
             }
             .show()
@@ -739,6 +782,7 @@ class MainActivity : Activity(), Host {
         circle(lmBgm, st.bgmOn)
 
         applyHomeLayout(st)
+        renderConnection(st)
 
         val err = st.lastError
         if (st.link == LinkState.ERROR && err != null) {
@@ -750,6 +794,163 @@ class MainActivity : Activity(), Host {
         if (stack.isNotEmpty()) renderStack()
         if (logBody.visibility == View.VISIBLE) logText.text = Log.dump()
         binding = false
+    }
+
+    // ---------------------------------------------------------------- connection screen
+
+    /** Shows the controls when the earbuds are connected, otherwise a screen that helps connecting them. */
+    private fun renderConnection(st: HeadphoneState) {
+        val now = System.currentTimeMillis()
+        if (st.link == LinkState.CONNECTED) { btLinked = true; connectingUntil = 0 }
+        if (st.link == LinkState.ERROR && connectingUntil > now) {
+            connectingUntil = 0
+            toast(getString(R.string.offline_failed))
+        }
+        val offline = !btOn || !hasTarget || (btLinked == false && st.link != LinkState.CONNECTED)
+        offlineView.visibility = if (offline) View.VISIBLE else View.GONE
+        homeContent.visibility = if (offline) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.btn_power).visibility = if (offline) View.INVISIBLE else View.VISIBLE
+        if (offline) {
+            val title = findViewById<TextView>(R.id.offline_title)
+            val text = findViewById<TextView>(R.id.offline_text)
+            when {
+                !btOn -> { title.setText(R.string.offline_bt_off); text.setText(R.string.offline_bt_off_text) }
+                !hasTarget -> { title.setText(R.string.offline_no_device); text.setText(R.string.offline_no_device_text) }
+                else -> { title.setText(R.string.offline_title); text.setText(R.string.offline_text) }
+            }
+            findViewById<TextView>(R.id.offline_name).text = deviceName.text
+            val connecting = st.link == LinkState.CONNECTING || connectingUntil > now
+            offlineProgress.visibility = if (connecting && btOn && hasTarget) View.VISIBLE else View.GONE
+            findViewById<View>(R.id.btn_connect).isEnabled = !connecting
+            findViewById<View>(R.id.btn_connect).alpha = if (connecting) 0.5f else 1f
+            stopFloat()
+        } else if (wasOffline != false) {
+            // First time the controls appear (app opened, or the earbuds just connected): the earbuds rise into place
+            playRise()
+        }
+        wasOffline = offline
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun checkBluetooth(done: (Boolean?) -> Unit = {}) {
+        fun finish(v: Boolean?) {
+            btLinked = v
+            render(StateStore.get(this))
+            done(v)
+        }
+        if (AncController.demo) { btOn = true; hasTarget = true; finish(demoLinked ?: true); return }
+        if (!AncController.hasPermission(this)) { finish(null); return }
+        val adapter = getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
+        if (adapter == null) { finish(null); return }
+        btOn = adapter.isEnabled
+        if (!btOn) { finish(false); return }
+        val target = AncController.targetDevice()
+        hasTarget = target != null
+        if (target == null) { finish(false); return }
+        val profiles = mutableListOf(android.bluetooth.BluetoothProfile.A2DP, android.bluetooth.BluetoothProfile.HEADSET)
+        if (android.os.Build.VERSION.SDK_INT >= 33) profiles += android.bluetooth.BluetoothProfile.LE_AUDIO
+        var pending = profiles.size
+        var found = false
+        val main = android.os.Handler(mainLooper)
+        for (p in profiles) {
+            val ok = try {
+                adapter.getProfileProxy(this, object : android.bluetooth.BluetoothProfile.ServiceListener {
+                    override fun onServiceConnected(profile: Int, proxy: android.bluetooth.BluetoothProfile) {
+                        try { if (proxy.connectedDevices.any { it.address == target.address }) found = true } catch (_: Exception) {}
+                        try { adapter.closeProfileProxy(profile, proxy) } catch (_: Exception) {}
+                        main.post { if (--pending == 0) finish(found) }
+                    }
+                    override fun onServiceDisconnected(profile: Int) {}
+                }, p)
+            } catch (_: Exception) { false }
+            if (!ok) pending--
+        }
+        if (pending == 0) finish(found)
+    }
+
+    private val btWatch = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) {
+            window.decorView.postDelayed({ checkBluetooth() }, 600)
+        }
+    }
+    private var btWatchOn = false
+
+    private fun registerBluetoothWatch() {
+        if (btWatchOn || AncController.demo) return
+        val f = android.content.IntentFilter().apply {
+            addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED)
+            addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
+            addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)
+            addAction(android.bluetooth.BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+            addAction(android.bluetooth.BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
+        }
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(btWatch, f, android.content.Context.RECEIVER_EXPORTED)
+            else registerReceiver(btWatch, f)
+            btWatchOn = true
+        } catch (_: Exception) {}
+    }
+
+    private fun unregisterBluetoothWatch() {
+        if (!btWatchOn) return
+        try { unregisterReceiver(btWatch) } catch (_: Exception) {}
+        btWatchOn = false
+    }
+
+    private fun openBluetoothSettings() {
+        try { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) {}
+    }
+
+    // ---------------------------------------------------------------- earbuds animation
+
+    /** The two earbuds rise from below, turning upright, one slightly after the other; then they float gently. */
+    private fun playRise() {
+        stopFloat()
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return
+        val d = resources.displayMetrics.density
+        val buds = listOf(heroL, heroR)
+        buds.forEachIndexed { i, v ->
+            v.animate().cancel()
+            v.cameraDistance = 9000 * d
+            v.translationY = 70 * d
+            v.alpha = 0f
+            v.scaleX = 0.7f; v.scaleY = 0.7f
+            v.rotationX = 40f
+            v.rotation = if (i == 0) -16f else 14f
+            v.animate().translationY(0f).alpha(1f).scaleX(1f).scaleY(1f).rotationX(0f).rotation(0f)
+                .setStartDelay(80L + i * 140L).setDuration(1000)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(2.3f))
+                .withEndAction { if (i == buds.lastIndex) startFloat() }
+                .start()
+        }
+        heroGlow.alpha = 0f
+        heroGlow.animate().alpha(1f).setStartDelay(350).setDuration(900).start()
+    }
+
+    /** Slow, endless up-and-down drift with a slight tilt, each earbud on its own rhythm. */
+    private fun startFloat() {
+        stopFloat()
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return
+        val d = resources.displayMetrics.density
+        listOf(heroL, heroR).forEachIndexed { i, v ->
+            val a = android.animation.ObjectAnimator.ofPropertyValuesHolder(
+                v,
+                android.animation.PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, 0f, (if (i == 0) -4f else -5f) * d),
+                android.animation.PropertyValuesHolder.ofFloat(View.ROTATION, 0f, if (i == 0) -2f else 2.5f),
+            )
+            a.duration = if (i == 0) 2600 else 3100
+            a.startDelay = if (i == 0) 0 else 700
+            a.repeatCount = android.animation.ValueAnimator.INFINITE
+            a.repeatMode = android.animation.ValueAnimator.REVERSE
+            a.interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+            a.start()
+            floaters += a
+        }
+    }
+
+    private fun stopFloat() {
+        floaters.forEach { it.cancel() }
+        floaters.clear()
     }
 
     /** Orders and shows/hides the shortcut cards as chosen in "עריכת מסך הבית". */

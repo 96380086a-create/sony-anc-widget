@@ -241,6 +241,9 @@ object AncController {
         if (!fitRunning) publish { it.copy(settings = it.settings - S.FIT_STATE - S.FIT_L - S.FIT_R - S.FIT_ERR) }
     }
 
+    /** The earbuds this app talks to (saved choice, or the first Sony earbuds found), or null. */
+    fun targetDevice(): BluetoothDevice? = try { findDevice() } catch (_: SecurityException) { null }
+
     @SuppressLint("MissingPermission")
     private fun findDevice(): BluetoothDevice? {
         val bm = appCtx.getSystemService(BluetoothManager::class.java) ?: return null
