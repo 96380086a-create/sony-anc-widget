@@ -7,21 +7,76 @@
     android:layoutDirection="rtl"
     android:textDirection="rtl"
     android:orientation="vertical"
-    android:paddingStart="14dp"
-    android:paddingEnd="14dp"
-    android:paddingTop="10dp"
-    android:paddingBottom="8dp">
-
+    android:padding="12dp">
     <LinearLayout
         android:id="@+id/w_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
+        <ImageView
+            android:layout_width="40dp"
+            android:layout_height="28dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/img_earbuds_photo" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:text="@string/app_short"
+                android:textColor="@color/widget_text"
+                android:textSize="14sp" />
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <ImageView
+                    android:id="@+id/w_dot"
+                    android:layout_width="7dp"
+                    android:layout_height="7dp"
+                    android:layout_marginEnd="5dp"
+                    android:src="@drawable/dot_green" />
+                <TextView
+                    android:id="@+id/w_status"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/widget_sub"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+        <ImageView
+            android:id="@+id/w_refresh"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:contentDescription="@string/refresh"
+            android:padding="6dp"
+            android:src="@drawable/ic_refresh"
+            android:tint="@color/widget_sub" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:layoutDirection="ltr"
+        android:orientation="horizontal">
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
             android:orientation="vertical">
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -29,117 +84,189 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
                 <TextView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:background="@drawable/wbadge_l"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="L"
+                    android:textColor="@color/widget_badge_l_text"
+                    android:textSize="8sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/w_bat_l"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
                     android:fontFamily="sans-serif-medium"
-                    android:text="@string/app_short"
-                    android:textColor="@color/ink"
-                    android:textSize="14sp" />
-                <ImageView
-                    android:id="@+id/w_link_dot"
-                    android:layout_width="7dp"
-                    android:layout_height="7dp"
-                    android:layout_marginStart="6dp"
-                    android:src="@drawable/dot_green"
-                    android:visibility="gone" />
+                    android:includeFontPadding="false"
+                    android:text="—"
+                    android:textColor="@color/widget_text"
+                    android:textSize="12sp" />
             </LinearLayout>
-            <TextView
-                android:id="@+id/w_status"
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:orientation="vertical">
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:textColor="@color/text_secondary"
-                android:textSize="11sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:background="@drawable/wbadge_r"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="R"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="8sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/w_bat_r"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:text="—"
+                    android:textColor="@color/widget_text"
+                    android:textSize="12sp" />
+            </LinearLayout>
         </LinearLayout>
-        <ImageView
-            android:layout_width="54dp"
-            android:layout_height="28dp"
-            android:layout_marginStart="8dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/img_earbuds_photo" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:orientation="vertical">
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_case_filled"
+                    android:tint="@color/widget_sub" />
+                <TextView
+                    android:id="@+id/w_bat_c"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:text="—"
+                    android:textColor="@color/widget_text"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
-
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="4dp"
-        android:orientation="horizontal">
+        android:layout_marginTop="10dp"
+        android:background="@drawable/wtrack"
+        android:orientation="horizontal"
+        android:padding="3dp">
         <LinearLayout
-            android:id="@+id/b_nc"
+            android:id="@+id/seg_nc"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:background="@drawable/wseg_off"
             android:gravity="center"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
             <ImageView
-                android:id="@+id/b_nc_icon"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:background="@drawable/circle_off"
-                android:padding="10dp"
-                android:src="@drawable/ic_mode_nc" />
+                android:id="@+id/seg_nc_icon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_mode_nc"
+                android:tint="@color/widget_text" />
             <TextView
-                android:id="@+id/b_nc_label"
+                android:id="@+id/seg_nc_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:maxLines="1"
+                android:layout_marginTop="2dp"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
                 android:text="@string/mode_nc_short"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
+                android:textColor="@color/widget_text"
+                android:textSize="11sp"
+                android:visibility="visible" />
         </LinearLayout>
         <LinearLayout
-            android:id="@+id/b_amb"
+            android:id="@+id/seg_amb"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:background="@drawable/wseg_off"
             android:gravity="center"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
             <ImageView
-                android:id="@+id/b_amb_icon"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:background="@drawable/circle_off"
-                android:padding="10dp"
-                android:src="@drawable/ic_mode_ambient" />
+                android:id="@+id/seg_amb_icon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_mode_ambient"
+                android:tint="@color/widget_text" />
             <TextView
-                android:id="@+id/b_amb_label"
+                android:id="@+id/seg_amb_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:maxLines="1"
+                android:layout_marginTop="2dp"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
                 android:text="@string/mode_ambient_short"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
+                android:textColor="@color/widget_text"
+                android:textSize="11sp"
+                android:visibility="visible" />
         </LinearLayout>
         <LinearLayout
-            android:id="@+id/b_off"
+            android:id="@+id/seg_off"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
+            android:background="@drawable/wseg_off"
             android:gravity="center"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
             <ImageView
-                android:id="@+id/b_off_icon"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:background="@drawable/circle_off"
-                android:padding="10dp"
-                android:src="@drawable/ic_mode_off" />
+                android:id="@+id/seg_off_icon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_mode_off"
+                android:tint="@color/widget_text" />
             <TextView
-                android:id="@+id/b_off_label"
+                android:id="@+id/seg_off_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:maxLines="1"
+                android:layout_marginTop="2dp"
                 android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
                 android:text="@string/mode_off_short"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
+                android:textColor="@color/widget_text"
+                android:textSize="11sp"
+                android:visibility="visible" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

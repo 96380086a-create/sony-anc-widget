@@ -15,8 +15,7 @@ object Screens {
         0xFF to "ללא פונקציה",
     )
 
-    private fun touchName(v: Int?) = touchPresets.firstOrNull { it.first == v }?.second
-        ?: if (v == null) "—" else "מותאם אישית"
+    private fun touchName(v: Int?) = Touch.presetName(v)
 
     private val roomNames = listOf("החדר שלי", "סלון", "בית קפה")
 
@@ -108,7 +107,8 @@ object Screens {
         "dsee" -> dsee()
         "connection" -> connection()
         "sourceSwitch" -> sourceSwitch()
-        "touch" -> touch()
+        "touch" -> { touchSide = 0; touch() }
+        "touchR" -> { touchSide = 1; touch() }
         "ncToggle" -> ncToggle()
         "headGesture" -> headGesture()
         "autoPause" -> autoPause()
@@ -147,17 +147,35 @@ object Screens {
 
     private fun widgetPreview() = Screen("וידג'טים") { _ ->
         val d = ctx.resources.displayMetrics.density
-        for ((rv, size) in AncWidgetProvider.previews(ctx)) {
-            val frame = android.widget.FrameLayout(ctx).apply {
-                setBackgroundColor(0xFF2E3B4E.toInt())
-                setPadding(dp(16), dp(16), dp(16), dp(16))
+        val names = listOf("1×1", "2×1", "4×1", "2×2", "4×2", "4×3")
+        fun show(night: Boolean) {
+            val cfg = android.content.res.Configuration(ctx.resources.configuration)
+            cfg.uiMode = (cfg.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                (if (night) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO)
+            val tctx = ctx.createConfigurationContext(cfg)
+            val wall = android.widget.LinearLayout(ctx).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setBackgroundColor(if (night) 0xFF10151D.toInt() else 0xFF7C93B5.toInt())
+                setPaddingRelative(dp(12), dp(12), dp(12), dp(4))
             }
-            val inner = android.widget.FrameLayout(ctx)
-            frame.addView(inner, android.widget.FrameLayout.LayoutParams((size.width * d).toInt(), (size.height * d).toInt()))
-            inner.addView(rv.apply(ctx, inner))
-            custom(frame)
-            spacer(8)
+            AncWidgetProvider.previews(ctx).forEachIndexed { i, (rv, size) ->
+                wall.addView(android.widget.TextView(ctx).apply {
+                    text = names.getOrElse(i) { "" }
+                    textSize = 11f
+                    setTextColor(0xCCFFFFFF.toInt())
+                })
+                val inner = android.widget.FrameLayout(tctx)
+                wall.addView(inner, android.widget.LinearLayout.LayoutParams((size.width * d).toInt(), (size.height * d).toInt()).apply {
+                    topMargin = dp(2); bottomMargin = dp(10)
+                })
+                inner.addView(rv.apply(tctx, inner))
+            }
+            custom(wall)
         }
+        heading("בהיר")
+        show(false)
+        heading("כהה")
+        show(true)
     }
 
     fun allSettings() = Screen("כל הגדרות המכשיר", onShow = { it.exec(AncController.Action.LoadSettings) }) { st ->
@@ -394,35 +412,88 @@ object Screens {
     fun touch() = Screen("פונקציית חיישן המגע") { st ->
         val key = if (touchSide == 0) S.TOUCH_L else S.TOUCH_R
         val cur = st.settings[key]
+        val red = touchSide == 1
         tabs(listOf("שמאל" to 0, "ימין" to 1), touchSide) { touchSide = it; host.refresh() }
-        paragraph("בחר מה יקרה כשנוגעים בחיישן המגע של האוזנייה ה${if (touchSide == 0) "שמאלית" else "ימנית"}.")
-        spacer(6)
-        val known = touchPresets.any { it.first == cur }
-        for ((code, name) in touchPresets) {
-            if (code == 0x10 && cur != 0x10) continue // offered only if the earbuds already use it
-            radio(name, null, cur == code) { host.exec(AncController.Action.SetSetting(key, code)) }
-        }
-        if (!known && cur != null) radio("מותאם אישית", "הוגדר באפליקציה אחרת.", true) {}
-        divider(top = 6)
-        heading("אופן ההפעלה")
-        when (cur) {
-            0x35 -> {
-                gesture(R.drawable.ic_tap1, "נגיעה", "מעבר בין ביטול רעשים לקול סביבתי")
-                gesture(R.drawable.ic_hold, "נגיעה ממושכת", "הקשבה מהירה (מנמיך את המוזיקה כל עוד נוגעים)")
+        val side = if (touchSide == 0) "השמאלית" else "הימנית"
+        val caps = Touch.keys(st).firstOrNull { it.key == touchSide }
+
+        if (caps == null) {
+            // The earbuds did not describe their options: offer the common sets
+            paragraph("בחר מה יקרה כשנוגעים בחיישן המגע של האוזנייה $side.")
+            heading("פונקציה")
+            for ((code, name) in touchPresets) {
+                if (code == 0x10 && cur != 0x10) continue
+                radio(name, null, cur == code) { host.exec(AncController.Action.SetSetting(key, code)) }
             }
-            0x20 -> {
-                gesture(R.drawable.ic_tap1, "נגיעה", "הפעלה / השהיה", red = touchSide == 1)
-                gesture(R.drawable.ic_tap2, "נגיעה כפולה", "השיר הבא", red = touchSide == 1)
-                gesture(R.drawable.ic_tap3, "נגיעה משולשת", "השיר הקודם", red = touchSide == 1)
-                gesture(R.drawable.ic_hold, "נגיעה ממושכת", "הפעלת העוזר הקולי", red = touchSide == 1)
+            heading("אופן ההפעלה")
+            when (cur) {
+                0x35 -> {
+                    gesture(R.drawable.ic_tap1, "נגיעה", "מעבר בין ביטול רעשים לקול סביבתי")
+                    gesture(R.drawable.ic_hold, "נגיעה ממושכת", Touch.functionName(0x10))
+                }
+                0x20 -> {
+                    gesture(R.drawable.ic_tap1, "נגיעה", "ניגון / השהיה", red = red)
+                    gesture(R.drawable.ic_tap2, "נגיעה כפולה", "השיר הבא", red = red)
+                    gesture(R.drawable.ic_tap3, "שלוש נגיעות", "השיר הקודם", red = red)
+                    gesture(R.drawable.ic_hold, "נגיעה ממושכת", "הפעלת העוזר הקולי", red = red)
+                }
+                0xFF -> note("לא תתבצע פעולה בנגיעה בחיישן.", top = 0)
+                else -> note("כדי לראות את כל האפשרויות, פתח את המסך כשהאוזניות מחוברות.", top = 0)
             }
-            0xFF -> note("לא תתבצע פעולה בנגיעה בחיישן.", top = 0)
-            else -> note("הפעולות נקבעו בהגדרה מותאמת אישית.", top = 0)
+            return@Screen
         }
-        divider(top = 8)
-        heading("שליטה בעוצמה")
-        note("נגיעות חוזרות ברצף משנות את עוצמת הקול (ייתכנו מקרים שבהם זה לא פועל).", top = 0)
-        gesture(R.drawable.ic_tap4, "נגיעות חוזרות", if (touchSide == 0) "הנמכת העוצמה" else "הגברת העוצמה", red = touchSide == 1)
+
+        paragraph("בחר מה יקרה כשנוגעים בחיישן המגע של האוזנייה $side. אפשר גם להגדיר בעצמך מה תעשה כל תנועה.")
+        heading("פונקציה")
+        for (p in caps.presets) {
+            radio(Touch.presetName(p.preset), presetHint(p), cur == p.preset) {
+                host.exec(AncController.Action.SetSetting(key, p.preset))
+            }
+        }
+        if (cur != null && caps.presets.none { it.preset == cur }) radio(Touch.presetName(cur), null, true) {}
+
+        val preset = caps.presets.firstOrNull { it.preset == cur }
+        if (preset != null && preset.preset != Touch.PRESET_NONE) {
+            val repeat = preset.actions.filter { it.action == Touch.REPEAT_TAP }
+            val fixed = preset.actions.filter { it.action != Touch.REPEAT_TAP }
+            heading(if (preset.isCustom) "אופן ההפעלה – הקש על תנועה כדי לשנות אותה" else "אופן ההפעלה")
+            for (c in preset.custom) {
+                val f = Touch.customFunction(st, preset.preset, c)
+                row(Touch.actionName(c.action), Touch.functionName(f)) {
+                    val options = c.options.ifEmpty { listOf(c.default) }
+                    host.choose(Touch.actionName(c.action), options.map { Touch.functionName(it) }, options.indexOf(f)) { pick ->
+                        val chosen = options[pick]
+                        val acts = preset.custom.map { cc ->
+                            Touch.Act(cc.action, if (cc.action == c.action) chosen else Touch.customFunction(st, preset.preset, cc))
+                        }
+                        host.exec(AncController.Action.SetTouchCustom(preset.preset, acts))
+                    }
+                }
+            }
+            for (a in fixed) gesture(Touch.actionIcon(a.action), Touch.actionName(a.action), Touch.functionName(a.function), red = red)
+            // Which modes a tap switches between is set on its own screen
+            val tapFn = (preset.custom.firstOrNull { it.action == Touch.TAP }?.let { Touch.customFunction(st, preset.preset, it) })
+                ?: fixed.firstOrNull { it.action == Touch.TAP }?.function
+            if (tapFn != null && Touch.switchesModes(tapFn) && st.settings[S.NC_TOGGLE] != null) {
+                row("המצבים שמתחלפים בנגיעה", ncToggleText(st.settings[S.NC_TOGGLE])) { host.push(ncToggle()) }
+            }
+            if (repeat.isNotEmpty()) {
+                heading("שליטה בעוצמה")
+                note("נגיעות מהירות ברצף משנות את עוצמת הקול. בחלק מהמקרים זה לא פועל, למשל בזמן שיחה.", top = 0)
+                for (a in repeat) gesture(Touch.actionIcon(a.action), Touch.actionName(a.action), Touch.functionName(a.function), red = red)
+            }
+        } else if (cur == Touch.PRESET_NONE) {
+            note("נגיעה בחיישן של האוזנייה $side לא תבצע שום פעולה.")
+        }
+        spacer(8)
+        outlineButton("החזרה לברירת המחדל") { host.exec(AncController.Action.SetSetting(key, caps.defaultPreset)) }
+    }
+
+    /** One-line summary of a set: what a tap does, or "you choose" for custom sets. */
+    private fun presetHint(p: Touch.Preset): String? = when {
+        p.preset == Touch.PRESET_NONE -> null
+        p.isCustom -> "בוחרים בעצמך מה עושה כל תנועה"
+        else -> p.actions.firstOrNull { it.action == Touch.TAP }?.let { "נגיעה: " + Touch.functionName(it.function) }
     }
 
     fun ncToggle() = Screen("החלפת מצבי קול הסביבה") { st ->

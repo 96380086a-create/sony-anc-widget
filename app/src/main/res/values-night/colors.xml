@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen widget in dark mode -->
+    <color name="widget_bg">#F21D2023</color>
+    <color name="widget_text">#FFECEFF1</color>
+    <color name="widget_sub">#FFA3A9AE</color>
+    <color name="widget_track">#FF2D3135</color>
+    <color name="widget_chip">#FF2A2E32</color>
+    <color name="widget_accent">#FF5C70D2</color>
+    <color name="widget_on_accent">#FFFFFFFF</color>
+    <color name="widget_bat">#FF5CC48A</color>
+    <color name="widget_badge_l">#FFECEFF1</color>
+    <color name="widget_badge_l_text">#FF1D2023</color>
+</resources>

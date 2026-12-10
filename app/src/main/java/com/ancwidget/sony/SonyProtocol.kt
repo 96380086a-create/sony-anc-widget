@@ -80,6 +80,8 @@ object SonyProtocol {
     const val FN_NC_ASM_DUAL = 0x6B
     const val FN_NC_ASM_DUAL_NA = 0x6D
     const val FN_SMART_TALKING_TYPE2 = 0xFC
+    const val FN_ASSIGNABLE = 0xF3
+    const val FN_ASSIGNABLE_LIMITED = 0xFE
     const val FN_CODEC_INDICATOR = 0x12
     const val FN_UPSCALING_INDICATOR = 0x13
     const val FN_BGM = 0xE4

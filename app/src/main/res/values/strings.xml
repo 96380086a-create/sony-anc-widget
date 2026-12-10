@@ -28,6 +28,13 @@
     <string name="auto_ambient_sens">רגישות לשינויי רעש</string>
     <string name="stc_title">דיבור לשיחה (Speak-to-Chat)</string>
     <string name="edit_home">עריכת מסך הבית</string>
+    <string name="w_ambient">קול סביבתי</string>
+    <string name="w_ambient_down">הנמכת קול הסביבה</string>
+    <string name="w_ambient_up">הגברת קול הסביבה</string>
+    <string name="w_stc">דיבור לשיחה</string>
+    <string name="w_switching">מחליף מצב…</string>
+    <string name="w_updated">עודכן ב־%1$s</string>
+    <string name="w_never">הקש על מצב כדי להתחבר</string>
     <string name="about_title">אודות</string>
     <string name="about_sub">גרסה, גופן ורישיונות</string>
     <string name="section_shortcuts">קיצורי דרך</string>

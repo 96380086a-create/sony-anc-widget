@@ -39,4 +39,15 @@
     <color name="ink_soft">#FF3A3D3E</color>
     <color name="codec">#FFCFCFCF</color>
     <color name="info_icon">#FFCFCFCF</color>
+    <!-- Home-screen widget (dark variants in values-night) -->
+    <color name="widget_bg">#F7F3F5F6</color>
+    <color name="widget_text">#FF1F2224</color>
+    <color name="widget_sub">#FF5E6367</color>
+    <color name="widget_track">#FFE1E4E7</color>
+    <color name="widget_chip">#FFFFFFFF</color>
+    <color name="widget_accent">#FF4058B1</color>
+    <color name="widget_on_accent">#FFFFFFFF</color>
+    <color name="widget_bat">#FF2E9E5B</color>
+    <color name="widget_badge_l">#FF1F2224</color>
+    <color name="widget_badge_l_text">#FFFFFFFF</color>
 </resources>

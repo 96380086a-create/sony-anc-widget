@@ -22,7 +22,10 @@ class ControlService : Service() {
         const val ACTION_SET = "com.ancwidget.sony.SET"
         const val ACTION_CYCLE = "com.ancwidget.sony.CYCLE"
         const val ACTION_REFRESH = "com.ancwidget.sony.REFRESH"
+        const val ACTION_AMBIENT = "com.ancwidget.sony.AMBIENT"
+        const val ACTION_STC = "com.ancwidget.sony.STC"
         const val EXTRA_MODE = "mode"
+        const val EXTRA_DELTA = "delta"
         private const val CHANNEL = "control"
 
         fun intent(ctx: Context, action: String, mode: AncMode? = null): Intent =
@@ -37,13 +40,22 @@ class ControlService : Service() {
                 else ctx.startService(intent(ctx, action, mode))
             } catch (e: Exception) {
                 Log.d("service start refused ($e), running inline")
-                AncController.execute(ctx, toAction(action, mode))
+                AncController.execute(ctx, toAction(ctx, action, mode, 0))
             }
         }
 
-        fun toAction(action: String?, mode: AncMode?): AncController.Action = when (action) {
+        fun toAction(ctx: Context, action: String?, mode: AncMode?, delta: Int): AncController.Action = when (action) {
             ACTION_SET -> if (mode != null && mode != AncMode.UNKNOWN) AncController.Action.SetMode(mode) else AncController.Action.Refresh
             ACTION_CYCLE -> AncController.Action.Cycle
+            ACTION_AMBIENT -> {
+                // − / + on the widget: change the ambient level and listen to the surroundings at it
+                val level = (StateStore.get(ctx).ambientLevel + delta).coerceIn(1, 20)
+                AncController.Action.Apply(AncMode.AMBIENT, level)
+            }
+            ACTION_STC -> {
+                val on = S.isOn(StateStore.get(ctx).settings[S.STC])
+                AncController.Action.SetSetting(S.STC, S.onOff(!on))
+            }
             else -> AncController.Action.Refresh
         }
     }
@@ -69,7 +81,7 @@ class ControlService : Service() {
         val ok = goForeground()
         val mode = intent?.getIntExtra(EXTRA_MODE, -1)?.let { AncMode.of(it) }
         if (ok) {
-            AncController.execute(this, toAction(intent?.action, mode))
+            AncController.execute(this, toAction(this, intent?.action, mode, intent?.getIntExtra(EXTRA_DELTA, 0) ?: 0))
         } else {
             // Could not become a foreground service (usually: Bluetooth permission not granted yet).
             AncController.execute(this, AncController.Action.Refresh) // reports the error on the widget

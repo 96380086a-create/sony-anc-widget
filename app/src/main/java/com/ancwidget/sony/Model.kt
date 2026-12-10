@@ -69,6 +69,10 @@ data class HeadphoneState(
     // Listening mode (Background Music)
     val bgmSupported: Boolean = false,
     val stcSupported: Boolean = false,
+    /** Touch sensor: what the earbuds offer (raw capability), the custom gestures (raw ext param) and the type used. */
+    val touchCaps: String = "",
+    val touchExt: String = "",
+    val touchType: Int = 0x03,
     val bgmOn: Boolean = false,
     val bgmRoom: Int = 0,
     // Codec / DSEE indicator
@@ -116,6 +120,9 @@ object StateStore {
             }.toMap(),
             bgmSupported = p.getBoolean("bgmSupported", false),
             stcSupported = p.getBoolean("stcSupported", false),
+            touchCaps = p.getString("touchCaps", "") ?: "",
+            touchExt = p.getString("touchExt", "") ?: "",
+            touchType = p.getInt("touchType", 0x03),
             bgmOn = p.getBoolean("bgmOn", false),
             bgmRoom = p.getInt("bgmRoom", 0),
             codec = p.getInt("codec", -1),
@@ -153,6 +160,9 @@ object StateStore {
             .also { e -> for ((c, b) in s.customBands) e.putString("custom_$c", b.joinToString(",")) }
             .putBoolean("bgmSupported", s.bgmSupported)
             .putBoolean("stcSupported", s.stcSupported)
+            .putString("touchCaps", s.touchCaps)
+            .putString("touchExt", s.touchExt)
+            .putInt("touchType", s.touchType)
             .putBoolean("bgmOn", s.bgmOn)
             .putInt("bgmRoom", s.bgmRoom)
             .putInt("codec", s.codec)

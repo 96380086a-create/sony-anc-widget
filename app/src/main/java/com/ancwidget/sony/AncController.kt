@@ -39,6 +39,8 @@ object AncController {
         object FitTest : Action()
         object FitCancel : Action()
         data class GestureTraining(val start: Boolean) : Action()
+        /** Gestures of a custom touch set: preset (e.g. 0x71) → gesture/function pairs. */
+        data class SetTouchCustom(val preset: Int, val acts: List<Touch.Act>) : Action()
     }
 
     /** Preview mode: actions only change the shown state, nothing is sent. */
@@ -116,6 +118,11 @@ object AncController {
             is Action.FitTest -> publish { it.copy(settings = it.settings + (S.FIT_STATE to 1) - S.FIT_L - S.FIT_R - S.FIT_ERR) }
             is Action.FitCancel -> { fitCancelled = true; publish { it.copy(settings = it.settings + (S.FIT_STATE to 0)) } }
             is Action.SetSetting -> publish { it.copy(settings = it.settings + (a.key to a.value)) }
+            is Action.SetTouchCustom -> publish {
+                val map = LinkedHashMap(Touch.custom(it))
+                map[a.preset] = a.acts
+                it.copy(touchExt = Touch.hex(Touch.encodeExt(it.touchType, map)))
+            }
             else -> Unit
         }
         if (demo) {
@@ -192,6 +199,14 @@ object AncController {
                         s.send(byteArrayOf(SonyProtocol.AUDIO_SET_PARAM.toByte(), bgmType.toByte(),
                             (if (on) 0x00 else 0x01).toByte(), action.room.toByte()))
                     }
+                }
+                is Action.SetTouchCustom -> {
+                    val st = currentState()
+                    val map = LinkedHashMap(Touch.custom(st))
+                    map[action.preset] = action.acts
+                    s.send(Touch.encodeExt(st.touchType, map))
+                    Thread.sleep(150)
+                    s.request(byteArrayOf(0xFA.toByte(), st.touchType.toByte()), 0xFB, 800)
                 }
                 Action.PowerOff -> {
                     s.send(byteArrayOf(SonyProtocol.POWER_SET_STATUS.toByte(), 0x03, 0x01))
@@ -296,7 +311,15 @@ object AncController {
             val eq = fns.isEmpty() || fns.any { it in SonyProtocol.FN_EQ }
             val bgm = bgmType >= 0
             val stc = SonyProtocol.FN_SMART_TALKING_TYPE2 in fns
-            publish { it.copy(eqSupported = eq, bgmSupported = bgm, stcSupported = stc) }
+            val touchType = when {
+                SonyProtocol.FN_ASSIGNABLE_LIMITED in fns -> Touch.TYPE_LIMITED
+                SonyProtocol.FN_ASSIGNABLE in fns -> Touch.TYPE_PLAIN
+                else -> -1
+            }
+            publish {
+                it.copy(eqSupported = eq, bgmSupported = bgm, stcSupported = stc,
+                    touchType = if (touchType >= 0) touchType else it.touchType)
+            }
             Log.d("functions: ${fns.sorted().joinToString { String.format("%02X", it) }} -> asm=${String.format("%02X", asmType)}")
         } else {
             Log.d("no support-function reply, assuming WF-1000XM6 defaults")
@@ -363,12 +386,19 @@ object AncController {
             SonyProtocol.AUDIO_RET_PARAM, SonyProtocol.AUDIO_NTFY_PARAM -> parseAudio(p)
             SonyProtocol.COMMON_RET_STATUS, SonyProtocol.COMMON_NTFY_STATUS -> parseCommonStatus(p)
             0xF7, 0xF9 -> parseSystem(p)
+            0xF1 -> if (p.size > 3 && ((p[1].toInt() and 0xFF) == Touch.TYPE_PLAIN || (p[1].toInt() and 0xFF) == Touch.TYPE_LIMITED)) {
+                if (Touch.parseCapability(p) != null) {
+                    val t = p[1].toInt() and 0xFF
+                    publish { it.copy(touchCaps = Touch.hex(p), touchType = t) }
+                }
+            }
             0xF3, 0xF5 -> if (p.size >= 3 && (p[1].toInt() and 0xFF) == 0x10) putSetting(S.GESTURE_TRAINING to (p[2].toInt() and 0xFF))
             0xFB, 0xFD -> if (p.size >= 4) when (p[1].toInt() and 0xFF) {
                 0x06 -> publish {
                     it.copy(settings = it.settings + (S.FIT_L to (p[2].toInt() and 0xFF)) + (S.FIT_R to (p[3].toInt() and 0xFF)))
                 }
                 0x0C -> putSetting(S.STC_SENS to (p[2].toInt() and 0xFF), S.STC_TIME to (p[3].toInt() and 0xFF))
+                Touch.TYPE_PLAIN, Touch.TYPE_LIMITED -> if (Touch.parseExt(p) != null) publish { it.copy(touchExt = Touch.hex(p)) }
             }
             0x27, 0x29 -> parsePowerParam(p)
             0x05 -> parseDeviceInfo(p)
@@ -448,7 +478,10 @@ object AncController {
         val u = IntArray(p.size) { p[it].toInt() and 0xFF }
         when (u[1]) {
             0x01 -> putSetting(S.AUTO_PAUSE to u[2])
-            0x03 -> if (p.size >= 5 && u[2] >= 2) putSetting(S.TOUCH_L to u[3], S.TOUCH_R to u[4])
+            Touch.TYPE_PLAIN, Touch.TYPE_LIMITED -> if (p.size >= 5 && u[2] >= 2) {
+                val t = u[1]
+                publish { it.copy(touchType = t, settings = it.settings + (S.TOUCH_L to u[3]) + (S.TOUCH_R to u[4])) }
+            }
             0x04 -> putSetting(S.VOICE_ASSIST to u[2])
             0x08 -> if (p.size >= 5) putSetting(S.SELF_VOICE to u[2], S.SELF_VOICE_VOL to u[3], S.CALL_VOL to u[4])
             0x0F -> putSetting(S.HEAD_GESTURE to u[2])
@@ -604,7 +637,16 @@ object AncController {
         q(0x04, 0x02, reply = 0x05)
         q(0xE6, 0x01, reply = 0xE7)
         q(0xE6, 0x00, reply = 0xE7)
-        q(0xF6, 0x03, reply = 0xF7)
+        // Touch sensor: which sets each side can take, the chosen sets, and the custom gestures
+        val tt = currentState().touchType
+        for (t in listOf(tt, if (tt == Touch.TYPE_LIMITED) Touch.TYPE_PLAIN else Touch.TYPE_LIMITED)) {
+            val r = q(0xF6, t, reply = 0xF7)
+            if (r != null && r.size > 1 && (r[1].toInt() and 0xFF) == t) {
+                q(0xF0, t, reply = 0xF1)
+                q(0xFA, t, reply = 0xFB)
+                break
+            }
+        }
         q(0x66, 0x30, reply = 0x67)
         q(0xF6, 0x0F, reply = 0xF7)
         q(0xF6, 0x01, reply = 0xF7)
@@ -647,8 +689,8 @@ object AncController {
         when (key) {
             S.DSEE -> s.send(b(0xE8, 0x01, v))
             S.CONN_PRIOR -> s.send(b(0xE8, 0x00, v))
-            S.TOUCH_L -> s.send(b(0xF8, 0x03, 0x02, v, st[S.TOUCH_R] ?: 0x20))
-            S.TOUCH_R -> s.send(b(0xF8, 0x03, 0x02, st[S.TOUCH_L] ?: 0x35, v))
+            S.TOUCH_L -> s.send(b(0xF8, currentState().touchType, 0x02, v, st[S.TOUCH_R] ?: 0x20))
+            S.TOUCH_R -> s.send(b(0xF8, currentState().touchType, 0x02, st[S.TOUCH_L] ?: 0x35, v))
             S.NC_TOGGLE -> s.send(b(0x68, 0x30, v))
             S.HEAD_GESTURE -> s.send(b(0xF8, 0x0F, v))
             S.AUTO_PAUSE -> s.send(b(0xF8, 0x01, v))
@@ -673,7 +715,7 @@ object AncController {
         val (query, reply, type) = when (key) {
             S.DSEE -> Triple(b(0xE6, 0x01), 0xE7, t1)
             S.CONN_PRIOR -> Triple(b(0xE6, 0x00), 0xE7, t1)
-            S.TOUCH_L, S.TOUCH_R -> Triple(b(0xF6, 0x03), 0xF7, t1)
+            S.TOUCH_L, S.TOUCH_R -> Triple(b(0xF6, currentState().touchType), 0xF7, t1)
             S.NC_TOGGLE -> Triple(b(0x66, 0x30), 0x67, t1)
             S.HEAD_GESTURE -> Triple(b(0xF6, 0x0F), 0xF7, t1)
             S.AUTO_PAUSE -> Triple(b(0xF6, 0x01), 0xF7, t1)
@@ -755,7 +797,8 @@ object AncController {
     private fun publish(change: (HeadphoneState) -> HeadphoneState) {
         val s = StateStore.update(appCtx, change)
         // Widgets and the tile only show mode, battery and link: skip redraws when those did not change
-        val key = "${s.mode}|${s.pendingMode}|${s.link}|${s.batteryLeft}|${s.batteryRight}|${s.batteryCase}|${s.lastError}"
+        val key = "${s.mode}|${s.pendingMode}|${s.link}|${s.batteryLeft}|${s.batteryRight}|${s.batteryCase}|${s.lastError}" +
+            "|${s.ambientLevel}|${s.settings[S.STC]}|${s.stcSupported}|${s.codec}|${s.updatedAt / 60_000}"
         val widgetChanged = key != lastWidgetKey
         lastWidgetKey = key
         main.post {
