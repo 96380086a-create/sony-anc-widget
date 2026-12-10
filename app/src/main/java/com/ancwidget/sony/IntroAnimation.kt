@@ -127,9 +127,12 @@ class IntroAnimation(
         scaleType = ImageView.ScaleType.FIT_XY
     }
 
+    /** Fixed position from the top-left corner (margins, so the animation's own movement stays separate). */
     private fun place(parent: ViewGroup, v: View, x: Float, y: Float, w: Float, h: Float) {
-        parent.addView(v, FrameLayout.LayoutParams(w.toInt(), h.toInt()))
-        v.x = x; v.y = y
+        parent.addView(v, FrameLayout.LayoutParams(Math.round(w), Math.round(h)).apply {
+            gravity = android.view.Gravity.LEFT or android.view.Gravity.TOP
+            leftMargin = Math.round(x); topMargin = Math.round(y)
+        })
     }
 
     /** Builds the case and the earbuds over the home screen, lined up with the resting earbuds. */
@@ -137,6 +140,7 @@ class IntroAnimation(
         if (heroL.width == 0 || heroR.width == 0) return false
         u = heroL.width / 140f
         overlay = FrameLayout(ctx).apply {
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
             clipChildren = false
             isClickable = true
             setOnClickListener { finish() }          // a tap skips the animation
@@ -154,7 +158,9 @@ class IntroAnimation(
         val caseTop = l[1] + 281.5f * u
         val camera = 9000 * ctx.resources.displayMetrics.density
 
-        fun stack() = FrameLayout(ctx).apply { clipChildren = false; pivotX = caseW / 2; pivotY = 168 * u }
+        fun stack() = FrameLayout(ctx).apply {
+            layoutDirection = View.LAYOUT_DIRECTION_LTR; clipChildren = false; pivotX = caseW / 2; pivotY = 168 * u
+        }
         caseBack = stack(); caseFront = stack()
         place(overlay, caseBack, caseLeft, caseTop, caseW, 240 * u)
         lidOpen = image(R.drawable.intro_lid_open).apply { pivotX = caseW / 2; pivotY = 109.3f * u; cameraDistance = camera }
