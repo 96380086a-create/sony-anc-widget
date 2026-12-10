@@ -327,6 +327,9 @@ object Screens {
     }
 
     fun editHome() = Screen("עריכת מסך הבית") { st ->
+        toggleBox("אנימציה בפתיחה", IntroAnimation.enabled(ctx)) { IntroAnimation.setEnabled(ctx, it); host.refresh() }
+        note("כשהאפליקציה נפתחת או כשהאוזניות מתחברות, הקופסה נפתחת והאוזניות יוצאות ממנה למקומן. נגיעה במסך מדלגת על האנימציה.")
+        heading("קיצורי דרך")
         paragraph("סמן אילו קיצורי דרך יופיעו במסך הבית, ושנה את הסדר שלהם בעזרת החצים.")
         spacer(6)
         val order = HomeCards.order(ctx)

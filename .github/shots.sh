@@ -23,6 +23,8 @@ for s in home homeAmbient menu eq eqEdit allOpen autoAmbient stc editHome listen
          voiceGuide adaptive activity findEq fitTest devices gestureTest gs widgets about dialog popup confirm offline connecting; do
   shot "$s"
 done
+# Still frames of the opening animation
+for t in 1.3 1.7 2.2 3.4 4.4 5.4 6.7 7.6 8.6; do shot "intro:$t"; done
 # The earbuds rising when the app opens: frames with animations switched on
 adb shell settings put global animator_duration_scale 1
 adb shell am force-stop $PKG

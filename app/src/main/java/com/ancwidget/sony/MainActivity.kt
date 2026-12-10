@@ -65,6 +65,8 @@ class MainActivity : Activity(), Host {
     private var lastLinkSeen: LinkState? = null
     private var btCheckSeq = 0
     private val floaters = ArrayList<android.animation.Animator>()
+    private var intro: IntroAnimation? = null
+    private var introSeek: Float? = null
     private lateinit var errorText: TextView
     private lateinit var logText: TextView
     private lateinit var logBody: View
@@ -100,6 +102,7 @@ class MainActivity : Activity(), Host {
     override fun refresh() = render(StateStore.get(this))
 
     override fun push(screen: Screen) {
+        if (introSeek == null) intro?.finish()
         val (root, body) = Ui.page(this, screen.title) { pop() }
         val e = Entry(screen, root, Ui(this, body))
         stack.add(e)
@@ -344,6 +347,7 @@ class MainActivity : Activity(), Host {
 
     /** Opens a page by name; used together with demo mode for the automatic screenshots. */
     private fun openNamed(name: String) {
+        if (name.startsWith("intro:")) { introSeek = name.removePrefix("intro:").toFloatOrNull(); return }
         if (intent.getBooleanExtra("expandAll", false)) expanded.addAll(Screens.sectionKeys)
         when (name) {
             "home" -> Unit
@@ -391,6 +395,7 @@ class MainActivity : Activity(), Host {
     private var resumedOnce = false
 
     override fun onPause() {
+        if (introSeek == null) intro?.finish()
         stopFloat()
         unregisterBluetoothWatch()
         stack.lastOrNull()?.screen?.onHide?.invoke(this)
@@ -409,6 +414,7 @@ class MainActivity : Activity(), Host {
     }
 
     private fun selectTab(p: Page) {
+        if (introSeek == null) intro?.finish()
         stack.lastOrNull()?.screen?.onHide?.invoke(this)
         stack.clear()
         findViewById<android.widget.FrameLayout>(R.id.page_stack).removeAllViews()
@@ -839,8 +845,9 @@ class MainActivity : Activity(), Host {
             findViewById<View>(R.id.btn_connect).alpha = if (connecting) 0.5f else 1f
             stopFloat()
         } else if (wasOffline != false) {
-            // First time the controls appear (app opened, or the earbuds just connected): the earbuds rise into place
-            playRise()
+            // First time the controls appear (app opened, or the earbuds just connected):
+            // the case opens and the earbuds float out to their place
+            startIntro()
         }
         wasOffline = offline
     }
@@ -926,6 +933,25 @@ class MainActivity : Activity(), Host {
     }
 
     // ---------------------------------------------------------------- earbuds animation
+
+    private fun startIntro() {
+        stopFloat()
+        intro?.finish()
+        val seek = introSeek
+        val animOn = android.animation.ValueAnimator.areAnimatorsEnabled()
+        if (page != Page.DEVICE || stack.isNotEmpty() || (seek == null && !animOn)) { if (animOn) startFloat(); return }
+        if (seek == null && !IntroAnimation.enabled(this)) { playRise(); return }
+        val box = homeContent as LinearLayout
+        val content = (0 until box.childCount).map { box.getChildAt(it) }.filter { it.id != R.id.home_content_top }
+        window.decorView.post {
+            if (isFinishing) return@post
+            val a = IntroAnimation(this, findViewById(R.id.pages_root), heroL, heroR, heroGlow, content,
+                onHandOff = { startFloat() }, onDone = { intro = null })
+            intro = a
+            val ok = if (seek != null) a.showFrame(seek) else a.start()
+            if (!ok) { intro = null; startFloat() }
+        }
+    }
 
     /** The two earbuds rise from below, turning upright, one slightly after the other; then they float gently. */
     private fun playRise() {
