@@ -350,8 +350,15 @@ class MainActivity : Activity(), Host {
                 choose(getString(R.string.auto_ambient_sens), Screens.sensNames, 0) {}
             }, 600)
             "popup" -> window.decorView.postDelayed({ showMoreMenu(findViewById(R.id.btn_more)) }, 600)
-            "offline" -> demoLinked = false
-            "connecting" -> { demoLinked = false; connectingUntil = System.currentTimeMillis() + 60_000 }
+            "offline" -> {
+                demoLinked = false
+                StateStore.update(this) { it.copy(link = LinkState.DISCONNECTED) }
+            }
+            "connecting" -> {
+                demoLinked = false
+                connectingUntil = System.currentTimeMillis() + 60_000
+                StateStore.update(this) { it.copy(link = LinkState.CONNECTING) }
+            }
             "confirm" -> window.decorView.postDelayed({ confirmPowerOff() }, 600)
             "menu" -> selectTab(Page.MENU)
             "allOpen" -> { expanded.addAll(Screens.sectionKeys); push(Screens.allSettings()) }
