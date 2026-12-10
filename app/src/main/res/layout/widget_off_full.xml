@@ -31,7 +31,8 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
-            android:maxLines="1"
+            android:gravity="center"
+            android:maxLines="2"
             android:text="@string/w_off_title"
             android:textColor="@color/widget_text"
             android:textSize="14sp" />

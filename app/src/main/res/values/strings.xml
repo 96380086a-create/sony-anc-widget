@@ -47,6 +47,7 @@
     <string name="w_off_title">האוזניות לא מחוברות</string>
     <string name="w_off_short">לא מחובר</string>
     <string name="w_off_sub">הוצא אותן מהמארז או הדלק אותן</string>
+    <string name="w_off_sub_short">הוצא אותן מהמארז</string>
     <string name="w_off_bt_off">ה־Bluetooth בטלפון כבוי</string>
     <string name="w_off_no_device">לא נמצאו אוזניות מצומדות</string>
     <string name="w_off_failed">לא הצלחתי להתחבר</string>

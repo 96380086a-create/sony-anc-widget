@@ -143,8 +143,10 @@ class AncWidgetProvider : AppWidgetProvider() {
 
         private fun offBar(ctx: Context, st: HeadphoneState, off: BtLink.Status, wide: Boolean): RemoteViews {
             val v = RemoteViews(ctx.packageName, R.layout.widget_off_bar)
-            v.setTextViewText(R.id.w_off_title, if (wide) offTitle(ctx, off) else ctx.getString(R.string.w_off_short))
-            val sub = offSub(ctx, st, off)
+            // short texts: the bar is only one row high
+            v.setTextViewText(R.id.w_off_title,
+                if (off == BtLink.Status.NOT_LINKED) ctx.getString(R.string.w_off_short) else offTitle(ctx, off))
+            val sub = offSub(ctx, st, off).let { if (it == ctx.getString(R.string.w_off_sub)) ctx.getString(R.string.w_off_sub_short) else it }
             v.setTextViewText(R.id.w_off_sub, sub)
             v.setViewVisibility(R.id.w_off_sub, if (wide && sub.isNotEmpty()) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.w_off_photo, if (wide) View.VISIBLE else View.GONE)
