@@ -161,6 +161,7 @@ object Screens {
             AncWidgetProvider.previews(ctx).forEachIndexed { i, (rv, size) ->
                 wall.addView(android.widget.TextView(ctx).apply {
                     text = names.getOrElse(i) { "" }
+                    textDirection = android.view.View.TEXT_DIRECTION_LTR
                     textSize = 11f
                     setTextColor(0xCCFFFFFF.toInt())
                 })
@@ -471,6 +472,9 @@ object Screens {
                 }
             }
             for (a in fixed) gesture(Touch.actionIcon(a.action), Touch.actionName(a.action), Touch.functionName(a.function), red = red)
+            val usesQuickAccess = fixed.any { it.function == 0x43 || it.function == 0x44 } ||
+                preset.custom.any { Touch.customFunction(st, preset.preset, it).let { f -> f == 0x43 || f == 0x44 } }
+            if (usesQuickAccess) note("\"גישה מהירה\" פותחת שירות שנבחר מראש בטלפון. בחירת השירות עצמו לא זמינה כאן.")
             // Which modes a tap switches between is set on its own screen
             val tapFn = (preset.custom.firstOrNull { it.action == Touch.TAP }?.let { Touch.customFunction(st, preset.preset, it) })
                 ?: fixed.firstOrNull { it.action == Touch.TAP }?.function

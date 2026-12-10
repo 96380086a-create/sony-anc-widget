@@ -24,12 +24,12 @@
             android:background="@drawable/wseg_off"
             android:gravity="center"
             android:orientation="horizontal"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp">
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp">
             <ImageView
                 android:id="@+id/seg_nc_icon"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_mode_nc"
                 android:tint="@color/widget_text" />
@@ -43,7 +43,7 @@
                 android:maxLines="1"
                 android:text="@string/mode_nc_short"
                 android:textColor="@color/widget_text"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:visibility="visible" />
         </LinearLayout>
         <LinearLayout
@@ -54,12 +54,12 @@
             android:background="@drawable/wseg_off"
             android:gravity="center"
             android:orientation="horizontal"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp">
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp">
             <ImageView
                 android:id="@+id/seg_amb_icon"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_mode_ambient"
                 android:tint="@color/widget_text" />
@@ -73,7 +73,7 @@
                 android:maxLines="1"
                 android:text="@string/mode_ambient_short"
                 android:textColor="@color/widget_text"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:visibility="visible" />
         </LinearLayout>
         <LinearLayout
@@ -84,12 +84,12 @@
             android:background="@drawable/wseg_off"
             android:gravity="center"
             android:orientation="horizontal"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp">
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp">
             <ImageView
                 android:id="@+id/seg_off_icon"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_mode_off"
                 android:tint="@color/widget_text" />
@@ -103,7 +103,7 @@
                 android:maxLines="1"
                 android:text="@string/mode_off_short"
                 android:textColor="@color/widget_text"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:visibility="visible" />
         </LinearLayout>
     </LinearLayout>
