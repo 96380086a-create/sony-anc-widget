@@ -112,6 +112,13 @@ object Screens {
             if (st.eqSupported) row("מצא את האקולייזר שלך") { host.push(findEq()) }
             set[S.DSEE]?.let { row("DSEE Extreme", if (it == 0x01) "אוטומטי" else "כבוי") { host.push(dsee()) } }
         }
+        if (st.supportsAutoAmbient || st.stcSupported || S.STC in set) {
+            section("ambient", R.drawable.ic_mode_ambient, "שליטה בקול הסביבה") {
+                if (st.supportsAutoAmbient) row("קול סביבתי אוטומטי",
+                    if (st.autoAmbient) "פועל · רגישות ${sensName(st.autoAmbientSensitivity)}" else "כבוי") { host.push(autoAmbient()) }
+                if (st.stcSupported || S.STC in set) row("דיבור לשיחה (Speak-to-Chat)", stcSummary(set)) { host.push(speakToChat()) }
+            }
+        }
         section("adaptive", R.drawable.ic_sec_adaptive, "שליטה אדפטיבית") {
             row("שליטה אדפטיבית בקול", if (Adaptive.isEnabled(ctx)) "פועל" else "כבוי") { host.push(adaptive()) }
         }
@@ -158,6 +165,105 @@ object Screens {
                 row("התראות והנחיה קולית", onOffText(it) + (if (vol != null) " · עוצמה ${signed(vol)}" else "")) { host.push(voiceGuide()) }
             }
         }
+    }
+
+    // ------------------------------------------------------------------ Ambient sound
+
+    val sensNames = listOf("רגילה", "גבוהה", "נמוכה")
+    fun sensName(v: Int) = sensNames.getOrElse(v) { sensNames[0] }
+
+    private val stcSensNames = listOf("אוטומטית", "גבוהה", "נמוכה")
+    private val stcTimeNames = listOf("אחרי כ־5 שניות", "אחרי כ־15 שניות", "אחרי כ־30 שניות", "לא לחזור לבד")
+
+    fun stcSummary(set: Map<String, Int>): String {
+        val on = set[S.STC] ?: return "—"
+        if (!S.isOn(on)) return "כבוי"
+        val time = set[S.STC_TIME]?.let { stcTimeNames.getOrNull(it) }
+        return "פועל" + (time?.let { " · חזרה $it" } ?: "")
+    }
+
+    fun autoAmbient() = Screen("קול סביבתי אוטומטי") { st ->
+        toggleBox("קול סביבתי אוטומטי", st.autoAmbient) {
+            host.exec(AncController.Action.SetAmbient(null, null, it))
+        }
+        paragraph("במצב קול הסביבה, האוזניות מודדות את הרעש שמסביבך ומכוונות לבד כמה מהסביבה ייכנס לאוזן. במקום שקט נשמע יותר מהסביבה, ובמקום רועש פחות.")
+        if (st.autoAmbient) {
+            heading("רגישות לשינויי רעש")
+            radio("רגילה", "מתאימה לרוב המקומות.", st.autoAmbientSensitivity == 0) {
+                host.exec(AncController.Action.SetAmbient(null, null, null, 0))
+            }
+            radio("גבוהה", "מגיבה מהר גם לשינויים קטנים ברעש.", st.autoAmbientSensitivity == 1) {
+                host.exec(AncController.Action.SetAmbient(null, null, null, 1))
+            }
+            radio("נמוכה", "משתנה רק כשהרעש משתנה הרבה, כך שהצליל יציב יותר.", st.autoAmbientSensitivity == 2) {
+                host.exec(AncController.Action.SetAmbient(null, null, null, 2))
+            }
+        }
+        note("כשההגדרה פועלת, אי אפשר לשנות ידנית את עוצמת קול הסביבה.")
+    }
+
+    fun speakToChat() = Screen("דיבור לשיחה") { st ->
+        val set = st.settings
+        val on = S.isOn(set[S.STC])
+        toggleBox("דיבור לשיחה (Speak-to-Chat)", on) {
+            host.exec(AncController.Action.SetSetting(S.STC, S.onOff(it)))
+        }
+        paragraph("כשמתחילים לדבר, האוזניות מזהות את הקול שלך, עוצרות את הניגון ופותחות את קול הסביבה, כדי שתשמע את מי שמולך בלי להוציא אותן. כשהשיחה נגמרת, הן חוזרות לבד למה שהיה קודם.")
+        if (S.STC !in set) {
+            note("המצב הנוכחי עוד לא נקרא מהאוזניות.")
+            return@Screen
+        }
+        heading("רגישות לזיהוי דיבור")
+        val sens = set[S.STC_SENS]
+        radio("אוטומטית", "האוזניות מתאימות את הרגישות לרעש שסביבך.", sens == 0) {
+            host.exec(AncController.Action.SetSetting(S.STC_SENS, 0))
+        }
+        radio("גבוהה", "מזהה גם דיבור שקט.", sens == 1) { host.exec(AncController.Action.SetSetting(S.STC_SENS, 1)) }
+        radio("נמוכה", "מגיבה רק לדיבור ברור, כך שפחות קורה שהתכונה נדלקת בטעות.", sens == 2) {
+            host.exec(AncController.Action.SetSetting(S.STC_SENS, 2))
+        }
+        heading("חזרה למצב הקודם")
+        val time = set[S.STC_TIME]
+        stcTimeNames.forEachIndexed { i, name ->
+            val desc = if (i == 3) "חוזרים בנגיעה בחיישן המגע." else null
+            radio(name, desc, time == i) { host.exec(AncController.Action.SetSetting(S.STC_TIME, i)) }
+        }
+        note("גם שיעול או זמזום יכולים להפעיל את התכונה. בשיחת טלפון היא לא פועלת.")
+    }
+
+    // ------------------------------------------------------------------ Home screen
+
+    private fun homeCardTitle(key: String) = when (key) {
+        HomeCards.ANC -> "שליטה בקול הסביבה"
+        HomeCards.EQ -> "אקולייזר"
+        HomeCards.LISTENING -> "מצב האזנה"
+        HomeCards.STC -> "דיבור לשיחה (Speak-to-Chat)"
+        HomeCards.ADAPTIVE -> "שליטה אדפטיבית בקול"
+        else -> key
+    }
+
+    fun editHome() = Screen("עריכת מסך הבית") { st ->
+        paragraph("סמן אילו קיצורי דרך יופיעו במסך הבית, ושנה את הסדר שלהם בעזרת החצים.")
+        spacer(6)
+        val order = HomeCards.order(ctx)
+        val hidden = HomeCards.hidden(ctx)
+        order.forEachIndexed { i, key ->
+            val available = when (key) {
+                HomeCards.EQ -> st.eqSupported
+                HomeCards.LISTENING -> st.bgmSupported
+                HomeCards.STC -> st.stcSupported || S.STC in st.settings
+                else -> true
+            }
+            orderRow(
+                homeCardTitle(key), if (available) null else "האוזניות לא מדווחות על התכונה הזו",
+                key !in hidden, i > 0, i < order.size - 1,
+                onCheck = { HomeCards.toggle(ctx, key); host.refresh() },
+                onUp = { HomeCards.move(ctx, key, -1); host.refresh() },
+                onDown = { HomeCards.move(ctx, key, 1); host.refresh() },
+            )
+        }
+        spacer(10)
+        outlineButton("החזרה לברירת המחדל") { HomeCards.reset(ctx); host.refresh() }
     }
 
     // ------------------------------------------------------------------ Sound
@@ -316,7 +422,7 @@ object Screens {
             host.exec(AncController.Action.SetSetting(S.BATTERY_SAFE, S.onOff(it)))
         }
         paragraph("כשהסוללה יורדת ל־20%, חלק מהתכונות נכבות כדי שהאוזניות יחזיקו מעמד זמן רב יותר:")
-        paragraph("• אקולייזר\n• DSEE Extreme\n• זיהוי דיבור (Speak-to-Chat)\n• שליטה קולית ועוזר קולי", top = 6)
+        paragraph("• אקולייזר\n• DSEE Extreme\n• דיבור לשיחה (Speak-to-Chat)\n• שליטה קולית ועוזר קולי", top = 6)
         note("שינוי ידני של אחת מההגדרות האלה מבטל את מצב החיסכון.")
     }
 

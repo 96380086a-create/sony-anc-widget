@@ -25,6 +25,9 @@
     <string name="ambient_level">עוצמת קול סביבתי</string>
     <string name="focus_voice">מיקוד בקולות דיבור</string>
     <string name="auto_ambient">קול סביבתי אוטומטי</string>
+    <string name="auto_ambient_sens">רגישות לשינויי רעש</string>
+    <string name="stc_title">דיבור לשיחה (Speak-to-Chat)</string>
+    <string name="edit_home">עריכת מסך הבית</string>
     <string name="section_shortcuts">קיצורי דרך</string>
     <string name="add_widget">הוספת ווידג׳ט למסך הבית</string>
     <string name="add_widget_desc">מעבר מהיר בין המצבים</string>

@@ -68,6 +68,7 @@ data class HeadphoneState(
     val customBands: Map<Int, List<Int>> = emptyMap(),
     // Listening mode (Background Music)
     val bgmSupported: Boolean = false,
+    val stcSupported: Boolean = false,
     val bgmOn: Boolean = false,
     val bgmRoom: Int = 0,
     // Codec / DSEE indicator
@@ -114,6 +115,7 @@ object StateStore {
                 decodeBands(p.getString("custom_$c", null))?.let { c to it }
             }.toMap(),
             bgmSupported = p.getBoolean("bgmSupported", false),
+            stcSupported = p.getBoolean("stcSupported", false),
             bgmOn = p.getBoolean("bgmOn", false),
             bgmRoom = p.getInt("bgmRoom", 0),
             codec = p.getInt("codec", -1),
@@ -150,6 +152,7 @@ object StateStore {
             .putString("eqBands", s.eqBands.joinToString(","))
             .also { e -> for ((c, b) in s.customBands) e.putString("custom_$c", b.joinToString(",")) }
             .putBoolean("bgmSupported", s.bgmSupported)
+            .putBoolean("stcSupported", s.stcSupported)
             .putBoolean("bgmOn", s.bgmOn)
             .putInt("bgmRoom", s.bgmRoom)
             .putInt("codec", s.codec)
@@ -195,6 +198,9 @@ object S {
     const val VG_ON = "vgOn"
     const val VG_VOL = "vgVol"
     const val SRC_SWITCH = "srcSwitch"
+    const val STC = "stc"              // Speak-to-Chat on/off
+    const val STC_SENS = "stcSens"     // 0 auto, 1 high, 2 low
+    const val STC_TIME = "stcTime"     // 0 short, 1 standard, 2 long, 3 never
     const val LOADED = "_loaded"
     const val GESTURE_TRAINING = "gestTraining" // 0 = practice mode on, 1 = off
     fun gsKey(slot: Int) = "gs_$slot"
@@ -210,6 +216,45 @@ object S {
 
 private fun decodeBands(v: String?): List<Int>? =
     v?.split(",")?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == 10 }
+
+/** Which shortcut cards the home screen shows, and in what order. */
+object HomeCards {
+    const val ANC = "anc"
+    const val EQ = "eq"
+    const val LISTENING = "listening"
+    const val STC = "stc"
+    const val ADAPTIVE = "adaptive"
+    val defaults = listOf(ANC, EQ, LISTENING, STC, ADAPTIVE)
+    private const val PREFS = "home_cards"
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun order(ctx: Context): List<String> {
+        val saved = prefs(ctx).getString("order", null)?.split(",")?.filter { it in defaults }.orEmpty()
+        return (saved + defaults).distinct()
+    }
+
+    fun hidden(ctx: Context): Set<String> = prefs(ctx).getStringSet("hidden", null)?.toSet().orEmpty()
+
+    fun toggle(ctx: Context, key: String) {
+        val h = hidden(ctx).toMutableSet()
+        if (!h.remove(key)) h.add(key)
+        prefs(ctx).edit().putStringSet("hidden", h).apply()
+    }
+
+    fun move(ctx: Context, key: String, delta: Int) {
+        val o = order(ctx).toMutableList()
+        val i = o.indexOf(key)
+        val j = i + delta
+        if (i < 0 || j !in o.indices) return
+        o[i] = o[j]; o[j] = key
+        prefs(ctx).edit().putString("order", o.joinToString(",")).apply()
+    }
+
+    fun reset(ctx: Context) {
+        prefs(ctx).edit().clear().apply()
+    }
+}
 
 object Settings {
     private const val PREFS = "anc_settings"

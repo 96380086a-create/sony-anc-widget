@@ -193,6 +193,47 @@ class Ui(val host: Host, val body: LinearLayout) {
         add(row)
     }
 
+    /** Row for arranging a list: checkbox + title, then move-up / move-down buttons. */
+    fun orderRow(
+        title: String, sub: String?, checked: Boolean, canUp: Boolean, canDown: Boolean,
+        onCheck: () -> Unit, onUp: () -> Unit, onDown: () -> Unit,
+    ) {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(2), dp(8), dp(2))
+        }
+        val main = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(10), dp(8), dp(10))
+            background = selectable()
+            setOnClickListener { onCheck() }
+        }
+        main.addView(View(ctx).apply { setBackgroundResource(if (checked) R.drawable.check_on else R.drawable.check_off) },
+            LinearLayout.LayoutParams(dp(18), dp(18)))
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, 0, 0) }
+        col.addView(tv(title, 15f, c(R.color.ink)))
+        if (!sub.isNullOrEmpty()) col.addView(tv(sub, 12f, c(R.color.ink_soft)).apply { setPadding(0, dp(2), 0, 0) })
+        main.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(main, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        fun arrow(up: Boolean, enabled: Boolean, onClick: () -> Unit) = ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_chevron_down)
+            rotation = if (up) 180f else 0f
+            setColorFilter(c(R.color.accent))
+            alpha = if (enabled) 1f else 0.25f
+            setPadding(dp(9), dp(9), dp(9), dp(9))
+            if (enabled) {
+                background = selectable()
+                setOnClickListener { onClick() }
+            }
+            contentDescription = if (up) "הזזה למעלה" else "הזזה למטה"
+        }
+        row.addView(arrow(true, canUp, onUp), LinearLayout.LayoutParams(dp(42), dp(42)))
+        row.addView(arrow(false, canDown, onDown), LinearLayout.LayoutParams(dp(42), dp(42)))
+        add(row)
+    }
+
     /** Gesture explanation row: grey tile with dots, gesture name, what it does. */
     fun gesture(icon: Int, name: String, action: String, red: Boolean = false) {
         val row = LinearLayout(ctx).apply {

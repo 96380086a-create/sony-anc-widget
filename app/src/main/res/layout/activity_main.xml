@@ -148,10 +148,17 @@
                     android:textSize="13sp"
                     android:visibility="gone" />
 
-                <TextView style="@style/SectionLabel" android:text="@string/shortcuts" />
+                <TextView android:id="@+id/shortcuts_label" style="@style/SectionLabel" android:text="@string/shortcuts" />
+
+                <!-- Shortcut cards: order and visibility come from HomeCards -->
+                <LinearLayout
+                    android:id="@+id/shortcuts_box"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
                 <!-- Ambient Sound Control -->
-                <LinearLayout style="@style/Card">
+                <LinearLayout android:id="@+id/anc_card" style="@style/Card">
                     <LinearLayout
                         android:id="@+id/anc_header"
                         android:layout_width="match_parent"
@@ -241,6 +248,31 @@
                             android:text="@string/auto_ambient"
                             android:textColor="@color/text_primary"
                             android:textSize="14sp" />
+                        <LinearLayout
+                            android:id="@+id/auto_sens_row"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="?android:attr/selectableItemBackground"
+                            android:gravity="center_vertical"
+                            android:minHeight="40dp"
+                            android:orientation="horizontal"
+                            android:visibility="gone">
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/auto_ambient_sens"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="13sp" />
+                            <TextView
+                                android:id="@+id/auto_sens_value"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/accent"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+                            <ImageView style="@style/Chevron" />
+                        </LinearLayout>
                     </LinearLayout>
                 </LinearLayout>
 
@@ -313,6 +345,28 @@
                     </LinearLayout>
                 </LinearLayout>
 
+                <!-- Speak-to-Chat -->
+                <LinearLayout android:id="@+id/stc_card" style="@style/Card" android:clickable="true" android:focusable="true" android:foreground="?android:attr/selectableItemBackground" android:visibility="gone">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView style="@style/CardTitle" android:layout_width="0dp" android:layout_weight="1" android:text="@string/stc_title" />
+                        <Switch
+                            android:id="@+id/stc_switch"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/stc_value"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
                 <!-- Adaptive sound control -->
                 <LinearLayout android:id="@+id/adaptive_card" style="@style/Card" android:clickable="true" android:focusable="true" android:foreground="?android:attr/selectableItemBackground">
                     <LinearLayout
@@ -334,6 +388,23 @@
                         android:textSize="16sp"
                         android:textStyle="bold" />
                 </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/edit_home"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginBottom="8dp"
+                    android:background="@drawable/btn_outline"
+                    android:paddingStart="18dp"
+                    android:paddingTop="8dp"
+                    android:paddingEnd="18dp"
+                    android:paddingBottom="8dp"
+                    android:text="@string/edit_home"
+                    android:textColor="@color/accent"
+                    android:textSize="14sp" />
             </LinearLayout>
         </ScrollView>
 

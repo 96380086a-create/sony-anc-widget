@@ -42,6 +42,12 @@ class MainActivity : Activity(), Host {
     private lateinit var ambientSeek: SeekBar
     private lateinit var focusSwitch: Switch
     private lateinit var autoSwitch: Switch
+    private lateinit var autoSensRow: View
+    private lateinit var autoSensValue: TextView
+    private lateinit var stcCard: View
+    private lateinit var stcSwitch: Switch
+    private lateinit var stcValue: TextView
+    private lateinit var shortcutsBox: LinearLayout
     private lateinit var errorText: TextView
     private lateinit var logText: TextView
     private lateinit var logBody: View
@@ -72,7 +78,7 @@ class MainActivity : Activity(), Host {
     override fun state() = StateStore.get(this)
     override fun exec(action: AncController.Action) = AncController.execute(this, action)
     override fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
-    override fun refresh() = renderStack()
+    override fun refresh() = render(StateStore.get(this))
 
     override fun push(screen: Screen) {
         val (root, body) = Ui.page(this, screen.title) { pop() }
@@ -149,6 +155,12 @@ class MainActivity : Activity(), Host {
         ambientSeek = findViewById(R.id.ambient_seek)
         focusSwitch = findViewById(R.id.focus_switch)
         autoSwitch = findViewById(R.id.auto_switch)
+        autoSensRow = findViewById(R.id.auto_sens_row)
+        autoSensValue = findViewById(R.id.auto_sens_value)
+        stcCard = findViewById(R.id.stc_card)
+        stcSwitch = findViewById(R.id.stc_switch)
+        stcValue = findViewById(R.id.stc_value)
+        shortcutsBox = findViewById(R.id.shortcuts_box)
         errorText = findViewById(R.id.error_text)
         logText = findViewById(R.id.log_text)
         logBody = findViewById(R.id.log_body)
@@ -191,6 +203,18 @@ class MainActivity : Activity(), Host {
         autoSwitch.setOnCheckedChangeListener { _, checked ->
             if (!binding) AncController.execute(this, AncController.Action.SetAmbient(null, null, checked))
         }
+        autoSensRow.setOnClickListener {
+            choose(getString(R.string.auto_ambient_sens), Screens.sensNames) { i ->
+                AncController.execute(this, AncController.Action.SetAmbient(null, null, null, i))
+            }
+        }
+
+        // --- Speak-to-Chat card
+        stcCard.setOnClickListener { push(Screens.speakToChat()) }
+        stcSwitch.setOnCheckedChangeListener { _, checked ->
+            if (!binding) AncController.execute(this, AncController.Action.SetSetting(S.STC, S.onOff(checked)))
+        }
+        findViewById<View>(R.id.edit_home).setOnClickListener { push(Screens.editHome()) }
 
         // --- Equalizer card + listening mode
         val openEq = View.OnClickListener { openEqualizerPage() }
@@ -404,10 +428,12 @@ class MainActivity : Activity(), Host {
         pm.menu.add(0, 4, 0, R.string.all_device_settings)
         pm.menu.add(0, 1, 1, R.string.refresh)
         pm.menu.add(0, 2, 1, R.string.choose_device)
+        pm.menu.add(0, 5, 1, R.string.edit_home)
         pm.menu.add(0, 3, 2, R.string.check_update)
         pm.setOnMenuItemClickListener {
             when (it.itemId) {
                 4 -> push(Screens.allSettings())
+                5 -> push(Screens.editHome())
                 1 -> AncController.execute(this, AncController.Action.Refresh)
                 2 -> chooseDevice()
                 3 -> {
@@ -631,20 +657,27 @@ class MainActivity : Activity(), Host {
         autoSwitch.visibility = if (st.supportsAutoAmbient) View.VISIBLE else View.GONE
         ambientSeek.isEnabled = !st.autoAmbient
         ambientSeek.alpha = if (st.autoAmbient) 0.4f else 1f
+        autoSensRow.visibility = if (st.supportsAutoAmbient && st.autoAmbient) View.VISIBLE else View.GONE
+        autoSensValue.text = Screens.sensName(st.autoAmbientSensitivity)
+
+        // Speak-to-Chat
+        stcSwitch.isChecked = S.isOn(st.settings[S.STC])
+        stcValue.text = Screens.stcSummary(st.settings).takeIf { S.STC in st.settings } ?: ""
+        stcValue.visibility = if (stcValue.text.isNullOrEmpty()) View.GONE else View.VISIBLE
 
         // Equalizer card
         val preset = EqPresets.byCode(st.eqPreset) ?: EqPresets.all[0]
         eqPillText.setText(preset.name)
-        findViewById<View>(R.id.eq_card).visibility = if (st.eqSupported) View.VISIBLE else View.GONE
 
         // Adaptive sound control
         findViewById<TextView>(R.id.adaptive_value).text = if (Adaptive.isEnabled(this))
             "פועל" + (Adaptive.current(this)?.let { " · ${it.title}" } ?: "") else "כבוי"
 
         // Listening mode
-        listeningCard.visibility = if (st.bgmSupported) View.VISIBLE else View.GONE
         circle(lmStandard, !st.bgmOn)
         circle(lmBgm, st.bgmOn)
+
+        applyHomeLayout(st)
 
         val err = st.lastError
         if (st.link == LinkState.ERROR && err != null) {
@@ -656,6 +689,37 @@ class MainActivity : Activity(), Host {
         if (stack.isNotEmpty()) renderStack()
         if (logBody.visibility == View.VISIBLE) logText.text = Log.dump()
         binding = false
+    }
+
+    /** Orders and shows/hides the shortcut cards as chosen in "עריכת מסך הבית". */
+    private fun applyHomeLayout(st: HeadphoneState) {
+        val views = mapOf(
+            HomeCards.ANC to findViewById<View>(R.id.anc_card),
+            HomeCards.EQ to findViewById<View>(R.id.eq_card),
+            HomeCards.LISTENING to listeningCard,
+            HomeCards.STC to stcCard,
+            HomeCards.ADAPTIVE to findViewById<View>(R.id.adaptive_card),
+        )
+        val order = HomeCards.order(this).mapNotNull { views[it] }
+        val current = (0 until shortcutsBox.childCount).map { shortcutsBox.getChildAt(it) }
+        if (current != order) {
+            shortcutsBox.removeAllViews()
+            order.forEach { shortcutsBox.addView(it) }
+        }
+        val hidden = HomeCards.hidden(this)
+        var any = false
+        for ((key, v) in views) {
+            val supported = when (key) {
+                HomeCards.EQ -> st.eqSupported
+                HomeCards.LISTENING -> st.bgmSupported
+                HomeCards.STC -> st.stcSupported || S.STC in st.settings
+                else -> true
+            }
+            val show = supported && key !in hidden
+            v.visibility = if (show) View.VISIBLE else View.GONE
+            any = any || show
+        }
+        findViewById<View>(R.id.shortcuts_label).visibility = if (any) View.VISIBLE else View.GONE
     }
 
     private fun circle(icon: ImageView, selected: Boolean) {

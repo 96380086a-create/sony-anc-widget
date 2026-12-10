@@ -24,7 +24,7 @@ object AncController {
         object Refresh : Action()
         object Cycle : Action()
         data class SetMode(val mode: AncMode) : Action()
-        data class SetAmbient(val level: Int?, val focusOnVoice: Boolean?, val autoAmbient: Boolean?) : Action()
+        data class SetAmbient(val level: Int?, val focusOnVoice: Boolean?, val autoAmbient: Boolean?, val sensitivity: Int? = null) : Action()
         data class SetEqPreset(val code: Int) : Action()
         data class SetEqBands(val code: Int, val bands: List<Int>) : Action()
         data class SetBgm(val on: Boolean) : Action()
@@ -136,6 +136,7 @@ object AncController {
                             ambientLevel = action.level ?: it.ambientLevel,
                             focusOnVoice = action.focusOnVoice ?: it.focusOnVoice,
                             autoAmbient = action.autoAmbient ?: it.autoAmbient,
+                            autoAmbientSensitivity = action.sensitivity ?: it.autoAmbientSensitivity,
                         )
                     }
                     sendMode(s, if (st.mode == AncMode.UNKNOWN) AncMode.AMBIENT else st.mode)
@@ -283,7 +284,8 @@ object AncController {
             hasUpscaling = SonyProtocol.FN_UPSCALING_INDICATOR in fns
             val eq = fns.isEmpty() || fns.any { it in SonyProtocol.FN_EQ }
             val bgm = bgmType >= 0
-            publish { it.copy(eqSupported = eq, bgmSupported = bgm) }
+            val stc = SonyProtocol.FN_SMART_TALKING_TYPE2 in fns
+            publish { it.copy(eqSupported = eq, bgmSupported = bgm, stcSupported = stc) }
             Log.d("functions: ${fns.sorted().joinToString { String.format("%02X", it) }} -> asm=${String.format("%02X", asmType)}")
         } else {
             Log.d("no support-function reply, assuming WF-1000XM6 defaults")
@@ -300,6 +302,9 @@ object AncController {
         }
         if (bgmType >= 0) {
             s.request(byteArrayOf(SonyProtocol.AUDIO_GET_PARAM.toByte(), bgmType.toByte()), SonyProtocol.AUDIO_RET_PARAM, 800)
+        }
+        if (currentState().stcSupported) {
+            s.request(byteArrayOf(0xF6.toByte(), 0x0C), 0xF7, 700)
         }
         if (hasCodec) {
             s.request(byteArrayOf(SonyProtocol.COMMON_GET_STATUS.toByte(), SonyProtocol.STATUS_CODEC.toByte()), SonyProtocol.COMMON_RET_STATUS, 700)
@@ -348,8 +353,11 @@ object AncController {
             SonyProtocol.COMMON_RET_STATUS, SonyProtocol.COMMON_NTFY_STATUS -> parseCommonStatus(p)
             0xF7, 0xF9 -> parseSystem(p)
             0xF3, 0xF5 -> if (p.size >= 3 && (p[1].toInt() and 0xFF) == 0x10) putSetting(S.GESTURE_TRAINING to (p[2].toInt() and 0xFF))
-            0xFB, 0xFD -> if (p.size >= 4 && (p[1].toInt() and 0xFF) == 0x06) publish {
-                it.copy(settings = it.settings + (S.FIT_L to (p[2].toInt() and 0xFF)) + (S.FIT_R to (p[3].toInt() and 0xFF)))
+            0xFB, 0xFD -> if (p.size >= 4) when (p[1].toInt() and 0xFF) {
+                0x06 -> publish {
+                    it.copy(settings = it.settings + (S.FIT_L to (p[2].toInt() and 0xFF)) + (S.FIT_R to (p[3].toInt() and 0xFF)))
+                }
+                0x0C -> putSetting(S.STC_SENS to (p[2].toInt() and 0xFF), S.STC_TIME to (p[3].toInt() and 0xFF))
             }
             0x27, 0x29 -> parsePowerParam(p)
             0x05 -> parseDeviceInfo(p)
@@ -433,6 +441,7 @@ object AncController {
             0x04 -> putSetting(S.VOICE_ASSIST to u[2])
             0x08 -> if (p.size >= 5) putSetting(S.SELF_VOICE to u[2], S.SELF_VOICE_VOL to u[3], S.CALL_VOL to u[4])
             0x0F -> putSetting(S.HEAD_GESTURE to u[2])
+            0x0C -> publish { it.copy(stcSupported = true, settings = it.settings + (S.STC to u[2])) }
             0x06 -> if (p.size >= 4) { fitStatus = u[2]; fitError = u[3] }
             0x10 -> {
                 val g = u[2]
@@ -593,6 +602,8 @@ object AncController {
         q(0x26, 0x0C, reply = 0x27)
         q(0x26, 0x05, reply = 0x27)
         q(0xF6, 0x08, reply = 0xF7)
+        // Speak-to-Chat: on/off, then sensitivity + automatic return time
+        if (q(0xF6, 0x0C, reply = 0xF7) != null) q(0xFA, 0x0C, reply = 0xFB)
         if (bgmType >= 0) q(0xE6, bgmType, reply = 0xE7)
         // General settings (e.g. capturing your voice during calls on newer models)
         for (slot in 0xD1..0xD4) {
@@ -641,6 +652,9 @@ object AncController {
             S.VG_ON -> s.send(b(0x48, vgType, v), SonyProtocol.TYPE_COMMAND_2)
             S.VG_VOL -> s.send(b(0x48, 0x20, v and 0xFF, 0x00), SonyProtocol.TYPE_COMMAND_2)
             S.SRC_SWITCH -> s.send(b(0x38, 0x01, v), SonyProtocol.TYPE_COMMAND_2)
+            S.STC -> s.send(b(0xF8, 0x0C, v, S.OFF))
+            S.STC_SENS -> s.send(b(0xFC, 0x0C, v, st[S.STC_TIME] ?: 0x01))
+            S.STC_TIME -> s.send(b(0xFC, 0x0C, st[S.STC_SENS] ?: 0x00, v))
         }
         // Read the value back so the screen shows what the earbuds actually accepted
         val t1 = SonyProtocol.TYPE_COMMAND_1
@@ -660,6 +674,8 @@ object AncController {
             S.VG_ON -> Triple(b(0x46, vgType), 0x47, t2)
             S.VG_VOL -> Triple(b(0x46, 0x20), 0x47, t2)
             S.SRC_SWITCH -> Triple(b(0x36, 0x01), 0x37, t2)
+            S.STC -> Triple(b(0xF6, 0x0C), 0xF7, t1)
+            S.STC_SENS, S.STC_TIME -> Triple(b(0xFA, 0x0C), 0xFB, t1)
             else -> return
         }
         Thread.sleep(150)
