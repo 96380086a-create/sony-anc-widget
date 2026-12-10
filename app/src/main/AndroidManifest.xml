@@ -67,6 +67,17 @@
             </intent-filter>
         </receiver>
 
+        <!-- Earbuds connected / disconnected: keeps the widget up to date -->
+        <receiver
+            android:name=".BtLinkReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+                <action android:name="android.bluetooth.adapter.action.STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".InstallReceiver"
             android:exported="false" />

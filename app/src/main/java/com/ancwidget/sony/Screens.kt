@@ -125,7 +125,8 @@ object Screens {
         "devices" -> devices()
         "gestureTest" -> gestureTest()
         "gs" -> generalSetting(0xD1, gsTitle("SIDETONE_SETTING"))
-        "widgets" -> widgetPreview()
+        "widgets" -> widgetPreview(offline = false)
+        "widgetsOff" -> widgetPreview(offline = true)
         "about" -> about()
         else -> null
     }
@@ -145,9 +146,10 @@ object Screens {
         }
     }
 
-    private fun widgetPreview() = Screen("וידג'טים") { _ ->
+    private fun widgetPreview(offline: Boolean) = Screen("וידג'טים") { _ ->
         val d = ctx.resources.displayMetrics.density
-        val names = listOf("1×1", "2×1", "4×1", "2×2", "4×2", "4×3")
+        val names = listOf("1×1", "2×1", "4×1", "2×2", "4×2", "4×3",
+            "1×1 – לא מחובר", "4×1 – לא מחובר", "2×2 – לא מחובר", "4×2 – לא מחובר")
         fun show(night: Boolean) {
             val cfg = android.content.res.Configuration(ctx.resources.configuration)
             cfg.uiMode = (cfg.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or
@@ -159,6 +161,7 @@ object Screens {
                 setPaddingRelative(dp(12), dp(12), dp(12), dp(4))
             }
             AncWidgetProvider.previews(ctx).forEachIndexed { i, (rv, size) ->
+                if ((i >= 6) != offline) return@forEachIndexed
                 wall.addView(android.widget.TextView(ctx).apply {
                     text = names.getOrElse(i) { "" }
                     textDirection = android.view.View.TEXT_DIRECTION_LTR

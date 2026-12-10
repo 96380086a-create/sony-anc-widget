@@ -20,7 +20,7 @@ shot() {
 }
 for s in home homeAmbient menu eq eqEdit allOpen autoAmbient stc editHome listening room dsee connection \
          sourceSwitch touch touchR ncToggle headGesture autoPause voiceAssist batterySafe caringCharge autoOff selfVoice \
-         voiceGuide adaptive activity findEq fitTest devices gestureTest gs widgets about dialog popup confirm offline connecting; do
+         voiceGuide adaptive activity findEq fitTest devices gestureTest gs widgets widgetsOff about dialog popup confirm offline connecting; do
   shot "$s"
 done
 # Still frames of the opening animation

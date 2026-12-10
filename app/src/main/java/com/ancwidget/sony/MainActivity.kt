@@ -857,6 +857,7 @@ class MainActivity : Activity(), Host {
         fun finish(v: Boolean?) {
             btLinked = v
             render(StateStore.get(this))
+            AncWidgetProvider.updateAll(this)   // the widget shows the same connected / not-connected state
             done(v)
         }
         if (AncController.demo) { btOn = true; hasTarget = true; finish(demoLinked ?: true); return }

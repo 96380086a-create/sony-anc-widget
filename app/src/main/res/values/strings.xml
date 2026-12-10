@@ -44,6 +44,14 @@
     <string name="w_stc">דיבור לשיחה</string>
     <string name="w_switching">מחליף מצב…</string>
     <string name="w_updated">עודכן ב־%1$s</string>
+    <string name="w_off_title">האוזניות לא מחוברות</string>
+    <string name="w_off_short">לא מחובר</string>
+    <string name="w_off_sub">הוצא אותן מהמארז או הדלק אותן</string>
+    <string name="w_off_bt_off">ה־Bluetooth בטלפון כבוי</string>
+    <string name="w_off_no_device">לא נמצאו אוזניות מצומדות</string>
+    <string name="w_off_failed">לא הצלחתי להתחבר</string>
+    <string name="w_off_connect">התחברות</string>
+    <string name="w_off_bt">Bluetooth</string>
     <string name="w_never">הקש על מצב כדי להתחבר</string>
     <string name="about_title">אודות</string>
     <string name="about_sub">גרסה, גופן ורישיונות</string>

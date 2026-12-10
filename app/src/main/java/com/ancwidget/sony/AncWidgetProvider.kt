@@ -60,14 +60,34 @@ class AncWidgetProvider : AppWidgetProvider() {
                 square(ctx, st) to SizeF(150f, 150f),
                 full(ctx, st) to SizeF(300f, 150f),
                 large(ctx, st) to SizeF(300f, 230f),
+                offSmall(ctx, st, BtLink.Status.NOT_LINKED) to SizeF(76f, 76f),
+                offBar(ctx, st, BtLink.Status.NOT_LINKED, wide = true) to SizeF(300f, 64f),
+                offFull(ctx, st, BtLink.Status.NOT_LINKED, wide = false) to SizeF(150f, 150f),
+                offFull(ctx, st, BtLink.Status.NOT_LINKED, wide = true) to SizeF(300f, 150f),
             )
+        }
+
+        /** Why the earbuds can't be controlled right now, or null when they are connected (or it can't be told). */
+        private fun offline(ctx: Context, st: HeadphoneState): BtLink.Status? {
+            if (st.link == LinkState.CONNECTED) return null
+            return when (val s = BtLink.status(ctx)) {
+                BtLink.Status.LINKED, BtLink.Status.UNKNOWN -> null
+                else -> s
+            }
         }
 
         private fun build(ctx: Context): RemoteViews {
             val st = StateStore.get(ctx)
+            val off = offline(ctx, st)
             return if (Build.VERSION.SDK_INT >= 31) {
                 RemoteViews(
-                    mapOf(
+                    if (off != null) mapOf(
+                        SizeF(40f, 40f) to offSmall(ctx, st, off),
+                        SizeF(110f, 40f) to offBar(ctx, st, off, wide = false),
+                        SizeF(200f, 40f) to offBar(ctx, st, off, wide = true),
+                        SizeF(110f, 110f) to offFull(ctx, st, off, wide = false),
+                        SizeF(180f, 120f) to offFull(ctx, st, off, wide = true),
+                    ) else mapOf(
                         SizeF(40f, 40f) to single(ctx, st),
                         SizeF(110f, 40f) to compact(ctx, st, labels = false),
                         SizeF(200f, 40f) to compact(ctx, st, labels = true),
@@ -77,8 +97,78 @@ class AncWidgetProvider : AppWidgetProvider() {
                     )
                 )
             } else {
-                full(ctx, st)
+                if (off != null) offFull(ctx, st, off, wide = true) else full(ctx, st)
             }
+        }
+
+        // ------------------------------------------------------------ not connected
+
+        private fun openApp(ctx: Context): PendingIntent = PendingIntent.getActivity(
+            ctx, 20, Intent(ctx, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        private fun openBluetooth(ctx: Context): PendingIntent = PendingIntent.getActivity(
+            ctx, 21, Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        /** "Connect": try to reach the earbuds; with Bluetooth off or no earbuds paired, open the Bluetooth settings. */
+        private fun connectAction(ctx: Context, off: BtLink.Status): PendingIntent =
+            if (off == BtLink.Status.BT_OFF || off == BtLink.Status.NO_DEVICE) openBluetooth(ctx)
+            else servicePi(ctx, ControlService.ACTION_REFRESH, 11)
+
+        private fun offTitle(ctx: Context, off: BtLink.Status) = ctx.getString(
+            when (off) {
+                BtLink.Status.BT_OFF -> R.string.w_off_bt_off
+                BtLink.Status.NO_DEVICE -> R.string.w_off_no_device
+                else -> R.string.w_off_title
+            }
+        )
+
+        private fun offSub(ctx: Context, st: HeadphoneState, off: BtLink.Status): String = when {
+            st.link == LinkState.CONNECTING || st.pendingMode != null -> ctx.getString(R.string.status_connecting)
+            off == BtLink.Status.NOT_LINKED && st.link == LinkState.ERROR -> ctx.getString(R.string.w_off_failed)
+            off == BtLink.Status.NOT_LINKED -> ctx.getString(R.string.w_off_sub)
+            else -> ""
+        }
+
+        private fun offSmall(ctx: Context, st: HeadphoneState, off: BtLink.Status): RemoteViews {
+            val v = RemoteViews(ctx.packageName, R.layout.widget_off_small)
+            v.setTextViewText(R.id.w_off_title,
+                if (off == BtLink.Status.BT_OFF) ctx.getString(R.string.w_off_bt) else ctx.getString(R.string.w_off_short))
+            v.setOnClickPendingIntent(android.R.id.background, openApp(ctx))
+            return v
+        }
+
+        private fun offBar(ctx: Context, st: HeadphoneState, off: BtLink.Status, wide: Boolean): RemoteViews {
+            val v = RemoteViews(ctx.packageName, R.layout.widget_off_bar)
+            v.setTextViewText(R.id.w_off_title, if (wide) offTitle(ctx, off) else ctx.getString(R.string.w_off_short))
+            val sub = offSub(ctx, st, off)
+            v.setTextViewText(R.id.w_off_sub, sub)
+            v.setViewVisibility(R.id.w_off_sub, if (wide && sub.isNotEmpty()) View.VISIBLE else View.GONE)
+            v.setViewVisibility(R.id.w_off_photo, if (wide) View.VISIBLE else View.GONE)
+            v.setViewVisibility(R.id.w_off_connect, if (wide) View.VISIBLE else View.GONE)
+            v.setOnClickPendingIntent(android.R.id.background, openApp(ctx))
+            v.setOnClickPendingIntent(R.id.w_off_connect, connectAction(ctx, off))
+            return v
+        }
+
+        private fun offFull(ctx: Context, st: HeadphoneState, off: BtLink.Status, wide: Boolean): RemoteViews {
+            val v = RemoteViews(ctx.packageName, R.layout.widget_off_full)
+            v.setTextViewText(R.id.w_off_title, offTitle(ctx, off))
+            val sub = offSub(ctx, st, off)
+            v.setTextViewText(R.id.w_off_sub, sub)
+            v.setViewVisibility(R.id.w_off_sub, if (sub.isNotEmpty()) View.VISIBLE else View.GONE)
+            // the second button (Bluetooth settings) only when there is room, and not twice the same thing
+            val btOnly = off == BtLink.Status.BT_OFF || off == BtLink.Status.NO_DEVICE
+            v.setViewVisibility(R.id.w_off_bt, if (wide && !btOnly) View.VISIBLE else View.GONE)
+            v.setTextViewText(R.id.w_off_connect,
+                if (btOnly) ctx.getString(R.string.w_off_bt) else ctx.getString(R.string.w_off_connect))
+            v.setOnClickPendingIntent(android.R.id.background, openApp(ctx))
+            v.setOnClickPendingIntent(R.id.w_off_connect, connectAction(ctx, off))
+            v.setOnClickPendingIntent(R.id.w_off_bt, openBluetooth(ctx))
+            return v
         }
 
         // ------------------------------------------------------------ layouts
