@@ -133,11 +133,15 @@ class MainActivity : Activity(), Host {
         requestPermissions(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), 2)
     }
 
-    override fun choose(title: String, options: List<String>, onPick: (Int) -> Unit) {
-        AlertDialog.Builder(this, R.style.AppDialog)
-            .setTitle(title)
-            .setItems(options.toTypedArray()) { _, i -> onPick(i) }
-            .show()
+    override fun choose(title: String, options: List<String>, selected: Int, onPick: (Int) -> Unit) {
+        val b = AlertDialog.Builder(this, R.style.AppDialog).setTitle(title)
+        if (selected >= 0) {
+            b.setSingleChoiceItems(options.toTypedArray(), selected) { d, i -> d.dismiss(); onPick(i) }
+                .setNegativeButton(R.string.cancel, null)
+        } else {
+            b.setItems(options.toTypedArray()) { _, i -> onPick(i) }
+        }
+        b.show()
     }
 
     override fun confirm(title: String, message: String, yes: String, onYes: () -> Unit) {
@@ -234,7 +238,7 @@ class MainActivity : Activity(), Host {
             if (!binding) AncController.execute(this, AncController.Action.SetAmbient(null, null, checked))
         }
         autoSensRow.setOnClickListener {
-            choose(getString(R.string.auto_ambient_sens), Screens.sensNames) { i ->
+            choose(getString(R.string.auto_ambient_sens), Screens.sensNames, StateStore.get(this).autoAmbientSensitivity) { i ->
                 AncController.execute(this, AncController.Action.SetAmbient(null, null, null, i))
             }
         }
@@ -309,7 +313,7 @@ class MainActivity : Activity(), Host {
             "home" -> Unit
             "homeAmbient" -> ambientExpanded = true
             "dialog" -> window.decorView.postDelayed({
-                choose(getString(R.string.auto_ambient_sens), Screens.sensNames) {}
+                choose(getString(R.string.auto_ambient_sens), Screens.sensNames, 0) {}
             }, 600)
             "popup" -> window.decorView.postDelayed({ showMoreMenu(findViewById(R.id.btn_more)) }, 600)
             "confirm" -> window.decorView.postDelayed({ confirmPowerOff() }, 600)

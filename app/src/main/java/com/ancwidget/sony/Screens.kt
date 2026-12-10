@@ -66,13 +66,13 @@ object Screens {
         for ((slot, ns) in st.gs.toSortedMap()) {
             val v = st.settings[S.gsKey(slot)] ?: continue
             if (gsGroup(ns.first) != group) continue
-            row(gsTitle(ns.first), onOffText(v)) { host.push(generalSetting(slot)) }
+            row(gsTitle(ns.first), onOffText(v)) { host.push(generalSetting(slot, gsTitle(ns.first))) }
             n++
         }
         return n
     }
 
-    private fun generalSetting(slot: Int) = Screen("הגדרה") { st ->
+    private fun generalSetting(slot: Int, title: String = "הגדרה") = Screen(title) { st ->
         val (name, summary) = st.gs[slot] ?: ("" to "")
         val key = S.gsKey(slot)
         toggleBox(gsTitle(name), S.isOn(st.settings[key])) {
@@ -124,7 +124,7 @@ object Screens {
         "fitTest" -> fitTest()
         "devices" -> devices()
         "gestureTest" -> gestureTest()
-        "gs" -> generalSetting(0xD1)
+        "gs" -> generalSetting(0xD1, gsTitle("SIDETONE_SETTING"))
         "widgets" -> widgetPreview()
         "about" -> about()
         else -> null

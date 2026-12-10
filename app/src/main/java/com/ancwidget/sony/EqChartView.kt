@@ -42,7 +42,7 @@ class EqChartView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? =
     private val area = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val path = Path()
     private val fill = Path()
-    private val handle = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x334058B1 }
+    private val handle = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x164058B1 }
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 11f * sp; textAlign = Paint.Align.CENTER }
     private val axis = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10f * sp; textAlign = Paint.Align.RIGHT }
 

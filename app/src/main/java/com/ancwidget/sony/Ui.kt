@@ -25,7 +25,7 @@ interface Host {
     val expanded: MutableSet<String>
     fun refresh()
     fun requestActivityPermission(then: () -> Unit)
-    fun choose(title: String, options: List<String>, onPick: (Int) -> Unit)
+    fun choose(title: String, options: List<String>, selected: Int = -1, onPick: (Int) -> Unit)
     fun confirm(title: String, message: String, yes: String, onYes: () -> Unit)
 }
 
@@ -89,15 +89,15 @@ class Ui(val host: Host, val body: LinearLayout) {
     fun spacer(h: Int) = add(View(ctx), lp(h = dp(h)))
 
     fun paragraph(text: CharSequence, top: Int = 12) =
-        add(tv(text, 15f, c(R.color.ink_soft)).apply { setPadding(dp(20), dp(top), dp(20), 0) })
+        add(tv(text, 15f, c(R.color.ink_soft)).apply { setPaddingRelative(dp(20), dp(top), dp(20), 0) })
 
     fun note(text: CharSequence, top: Int = 10) =
-        add(tv(text, 13f, c(R.color.text_secondary)).apply { setPadding(dp(20), dp(top), dp(20), 0) })
+        add(tv(text, 13f, c(R.color.text_secondary)).apply { setPaddingRelative(dp(20), dp(top), dp(20), 0) })
 
     fun heading(text: CharSequence, top: Int = 20) =
         add(tv(text, 14f, c(R.color.caption)).apply {
             typeface = ctx.resources.getFont(R.font.heebo_medium)
-            setPadding(dp(24), dp(top), dp(24), dp(2))
+            setPaddingRelative(dp(24), dp(top), dp(24), dp(2))
         })
 
     /** Separates blocks of a page; on the grouped design this is just a little space. */
@@ -106,7 +106,7 @@ class Ui(val host: Host, val body: LinearLayout) {
     }
 
     fun link(text: String, onClick: () -> Unit) = add(tv(text, 15f, c(R.color.accent)).apply {
-        setPadding(dp(20), dp(12), dp(20), dp(6))
+        setPaddingRelative(dp(20), dp(12), dp(20), dp(6))
         paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
         setOnClickListener { onClick() }
     })
@@ -114,12 +114,12 @@ class Ui(val host: Host, val body: LinearLayout) {
     fun image(res: Int, heightDp: Int = 150) = add(ImageView(ctx).apply {
         setImageResource(res)
         scaleType = ImageView.ScaleType.FIT_CENTER
-        setPadding(dp(16), dp(8), dp(16), dp(4))
+        setPaddingRelative(dp(16), dp(8), dp(16), dp(4))
     }, lp(h = dp(heightDp)))
 
     fun loading(text: String) = add(tv(text, 14f, c(R.color.text_secondary)).apply {
         gravity = Gravity.CENTER
-        setPadding(dp(20), dp(24), dp(20), dp(24))
+        setPaddingRelative(dp(20), dp(24), dp(20), dp(24))
     })
 
     /** Collapsible category header (blue icon + title + chevron), with its rows when open. */
@@ -128,7 +128,7 @@ class Ui(val host: Host, val body: LinearLayout) {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(12), dp(16), dp(12))
+            setPaddingRelative(dp(14), dp(12), dp(16), dp(12))
             background = selectable()
             setOnClickListener {
                 if (key in host.expanded) host.expanded.remove(key) else host.expanded.add(key)
@@ -139,11 +139,11 @@ class Ui(val host: Host, val body: LinearLayout) {
             setImageResource(icon)
             setColorFilter(c(R.color.accent))
             background = ctx.getDrawable(R.drawable.icon_tile)
-            setPadding(dp(7), dp(7), dp(7), dp(7))
+            setPaddingRelative(dp(7), dp(7), dp(7), dp(7))
         }, LinearLayout.LayoutParams(dp(34), dp(34)))
         row.addView(tv(title, 15.5f, c(R.color.ink)).apply {
             typeface = ctx.resources.getFont(R.font.heebo_medium)
-            setPadding(dp(12), 0, dp(8), 0)
+            setPaddingRelative(dp(12), 0, dp(8), 0)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(ImageView(ctx).apply {
             setImageResource(R.drawable.ic_chevron_down)
@@ -169,7 +169,7 @@ class Ui(val host: Host, val body: LinearLayout) {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(11), dp(14), dp(11))
+            setPaddingRelative(dp(18), dp(11), dp(14), dp(11))
             minimumHeight = dp(54)
             if (onClick != null) {
                 background = selectable()
@@ -178,7 +178,7 @@ class Ui(val host: Host, val body: LinearLayout) {
         }
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         col.addView(tv(title, 15f, c(R.color.ink)))
-        if (!value.isNullOrEmpty()) col.addView(tv(value, 13f, c(R.color.accent_text)).apply { setPadding(0, dp(2), 0, 0) })
+        if (!value.isNullOrEmpty()) col.addView(tv(value, 13f, c(R.color.accent_text)).apply { setPaddingRelative(0, dp(2), 0, 0) })
         row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         if (onClick != null) row.addView(ImageView(ctx).apply {
             setImageResource(R.drawable.ic_chevron_end)
@@ -193,7 +193,7 @@ class Ui(val host: Host, val body: LinearLayout) {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = ctx.getDrawable(R.drawable.card_white)
-            setPadding(dp(18), dp(14), dp(14), dp(14))
+            setPaddingRelative(dp(18), dp(14), dp(14), dp(14))
         }
         box.addView(tv(title, 16f, c(R.color.ink)).apply { typeface = ctx.resources.getFont(R.font.heebo_medium) },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -209,15 +209,15 @@ class Ui(val host: Host, val body: LinearLayout) {
     fun radio(title: String, desc: String? = null, selected: Boolean, onClick: () -> Unit) {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(16), dp(12), dp(18), dp(12))
+            setPaddingRelative(dp(16), dp(12), dp(18), dp(12))
             background = selectable()
             setOnClickListener { onClick() }
         }
         row.addView(View(ctx).apply { setBackgroundResource(if (selected) R.drawable.radio_on else R.drawable.radio_off) },
             LinearLayout.LayoutParams(dp(20), dp(20)).apply { topMargin = dp(1) })
-        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, 0, 0) }
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPaddingRelative(dp(16), 0, 0, 0) }
         col.addView(tv(title, 15f, c(R.color.ink)))
-        if (!desc.isNullOrEmpty()) col.addView(tv(desc, 13f, c(R.color.ink_soft)).apply { setPadding(0, dp(3), 0, 0) })
+        if (!desc.isNullOrEmpty()) col.addView(tv(desc, 13f, c(R.color.ink_soft)).apply { setPaddingRelative(0, dp(3), 0, 0) })
         row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addGrouped(row)
     }
@@ -226,13 +226,13 @@ class Ui(val host: Host, val body: LinearLayout) {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(10), dp(20), dp(10))
+            setPaddingRelative(dp(20), dp(10), dp(20), dp(10))
             background = selectable()
             setOnClickListener { onClick() }
         }
         row.addView(View(ctx).apply { setBackgroundResource(if (checked) R.drawable.check_on else R.drawable.check_off) },
             LinearLayout.LayoutParams(dp(18), dp(18)))
-        row.addView(tv(title, 15f, c(R.color.ink)).apply { setPadding(dp(16), 0, 0, 0) })
+        row.addView(tv(title, 15f, c(R.color.ink)).apply { setPaddingRelative(dp(16), 0, 0, 0) })
         addGrouped(row)
     }
 
@@ -244,20 +244,20 @@ class Ui(val host: Host, val body: LinearLayout) {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(2), dp(8), dp(2))
+            setPaddingRelative(dp(8), dp(2), dp(8), dp(2))
         }
         val main = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(10), dp(8), dp(10))
+            setPaddingRelative(dp(12), dp(10), dp(8), dp(10))
             background = selectable()
             setOnClickListener { onCheck() }
         }
         main.addView(View(ctx).apply { setBackgroundResource(if (checked) R.drawable.check_on else R.drawable.check_off) },
             LinearLayout.LayoutParams(dp(18), dp(18)))
-        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, 0, 0) }
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPaddingRelative(dp(16), 0, 0, 0) }
         col.addView(tv(title, 15f, c(R.color.ink)))
-        if (!sub.isNullOrEmpty()) col.addView(tv(sub, 12f, c(R.color.ink_soft)).apply { setPadding(0, dp(2), 0, 0) })
+        if (!sub.isNullOrEmpty()) col.addView(tv(sub, 12f, c(R.color.ink_soft)).apply { setPaddingRelative(0, dp(2), 0, 0) })
         main.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(main, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         fun arrow(up: Boolean, enabled: Boolean, onClick: () -> Unit) = ImageView(ctx).apply {
@@ -265,7 +265,7 @@ class Ui(val host: Host, val body: LinearLayout) {
             rotation = if (up) 180f else 0f
             setColorFilter(c(R.color.accent))
             alpha = if (enabled) 1f else 0.25f
-            setPadding(dp(9), dp(9), dp(9), dp(9))
+            setPaddingRelative(dp(9), dp(9), dp(9), dp(9))
             if (enabled) {
                 background = selectable()
                 setOnClickListener { onClick() }
@@ -282,7 +282,7 @@ class Ui(val host: Host, val body: LinearLayout) {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(8), dp(20), dp(8))
+            setPaddingRelative(dp(20), dp(8), dp(20), dp(8))
         }
         val tile = FrameLayout(ctx).apply { background = ctx.getDrawable(R.drawable.gesture_bg) }
         tile.addView(ImageView(ctx).apply {
@@ -290,7 +290,7 @@ class Ui(val host: Host, val body: LinearLayout) {
             setColorFilter(if (red) 0xFFE53935.toInt() else c(R.color.ink))
         }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
         row.addView(tile, LinearLayout.LayoutParams(dp(34), dp(34)))
-        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPaddingRelative(dp(14), 0, 0, 0) }
         col.addView(tv(name, 15f, c(R.color.ink)))
         col.addView(tv(action, 13f, c(R.color.ink_soft)))
         row.addView(col)
@@ -305,7 +305,7 @@ class Ui(val host: Host, val body: LinearLayout) {
             val t = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
-                setPadding(0, dp(10), 0, dp(10))
+                setPaddingRelative(0, dp(10), 0, dp(10))
                 if (i == selected) background = ctx.getDrawable(R.drawable.tab_underline)
                 setOnClickListener { onSelect(i) }
             }
@@ -318,7 +318,7 @@ class Ui(val host: Host, val body: LinearLayout) {
                 setTextColor(if (badge == 0) 0xFFFFFFFF.toInt() else 0xFFFFFFFF.toInt())
                 setBackgroundResource(if (badge == 0) R.drawable.badge_dark else R.drawable.badge_r)
             }, LinearLayout.LayoutParams(dp(14), dp(14)))
-            t.addView(tv(label, 15f, c(if (i == selected) R.color.ink else R.color.text_secondary)).apply { setPadding(dp(8), 0, 0, 0) })
+            t.addView(tv(label, 15f, c(if (i == selected) R.color.ink else R.color.text_secondary)).apply { setPaddingRelative(dp(8), 0, 0, 0) })
             bar.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         add(bar, lp().apply { setMargins(dp(12), dp(4), dp(12), 0) })
@@ -333,7 +333,7 @@ class Ui(val host: Host, val body: LinearLayout) {
             progressDrawable = ctx.getDrawable(R.drawable.seek_track)
             thumb = ctx.getDrawable(R.drawable.seek_thumb)
             splitTrack = false
-            setPadding(dp(30), dp(8), dp(30), dp(8))
+            setPaddingRelative(dp(30), dp(8), dp(30), dp(8))
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {}
@@ -345,7 +345,7 @@ class Ui(val host: Host, val body: LinearLayout) {
         val labels = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(dp(18), 0, dp(18), 0)
+            setPaddingRelative(dp(18), 0, dp(18), 0)
         }
         for (v in min..max) labels.addView(tv(if (v > 0) "+$v" else "$v", 13f, c(R.color.ink_soft)).apply {
             gravity = Gravity.CENTER
@@ -358,13 +358,13 @@ class Ui(val host: Host, val body: LinearLayout) {
         val bar = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             background = ctx.getDrawable(R.drawable.seg_box)
-            setPadding(dp(3), dp(3), dp(3), dp(3))
+            setPaddingRelative(dp(3), dp(3), dp(3), dp(3))
         }
         labels.forEachIndexed { i, label ->
             bar.addView(tv(label, 13.5f, c(if (i == selected) R.color.accent else R.color.ink_soft)).apply {
                 gravity = Gravity.CENTER
                 if (i == selected) typeface = ctx.resources.getFont(R.font.heebo_bold)
-                setPadding(dp(4), dp(8), dp(4), dp(8))
+                setPaddingRelative(dp(4), dp(8), dp(4), dp(8))
                 setBackgroundResource(if (i == selected) R.drawable.seg_box_on else R.drawable.seg_box_cell)
                 setOnClickListener { onSelect(i) }
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
@@ -380,7 +380,7 @@ class Ui(val host: Host, val body: LinearLayout) {
             progressDrawable = ctx.getDrawable(R.drawable.seek_track)
             thumb = ctx.getDrawable(R.drawable.seek_thumb)
             splitTrack = false
-            setPadding(dp(30), dp(8), dp(30), dp(8))
+            setPaddingRelative(dp(30), dp(8), dp(30), dp(8))
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {}
                 override fun onStartTrackingTouch(s: SeekBar) { interacting = true }
@@ -397,7 +397,7 @@ class Ui(val host: Host, val body: LinearLayout) {
     fun result(badge: String, good: Boolean, title: String, text: String) {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(20), dp(10), dp(20), dp(10))
+            setPaddingRelative(dp(20), dp(10), dp(20), dp(10))
         }
         row.addView(TextView(ctx).apply {
             this.text = badge
@@ -407,9 +407,9 @@ class Ui(val host: Host, val body: LinearLayout) {
             setTextColor(0xFFFFFFFF.toInt())
             setBackgroundResource(if (badge == "R") R.drawable.badge_r else R.drawable.badge_dark)
         }, LinearLayout.LayoutParams(dp(20), dp(20)))
-        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPaddingRelative(dp(14), 0, 0, 0) }
         col.addView(tv(title, 15f, if (good) 0xFF2E9E5B.toInt() else 0xFFD9822B.toInt(), bold = true))
-        col.addView(tv(text, 13f, c(R.color.ink_soft)).apply { setPadding(0, dp(2), 0, 0) })
+        col.addView(tv(text, 13f, c(R.color.ink_soft)).apply { setPaddingRelative(0, dp(2), 0, 0) })
         row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addGrouped(row)
     }
@@ -419,14 +419,14 @@ class Ui(val host: Host, val body: LinearLayout) {
         this.bands = bands
         this.dimmed = dimmed
         layoutDirection = View.LAYOUT_DIRECTION_LTR
-        setPadding(dp(12), 0, dp(16), 0)
+        setPaddingRelative(dp(12), 0, dp(16), 0)
     }, lp(h = dp(104)).apply { topMargin = dp(12) })
 
     fun custom(v: View, params: LinearLayout.LayoutParams = lp()) = add(v, params)
 
     /** Big centered text (titles inside a step-by-step flow). */
     fun title(text: CharSequence, top: Int = 14) =
-        add(tv(text, 18f, c(R.color.ink)).apply { setPadding(dp(20), dp(top), dp(20), 0) })
+        add(tv(text, 18f, c(R.color.ink)).apply { setPaddingRelative(dp(20), dp(top), dp(20), 0) })
 
     fun outlineButton(text: String, onClick: () -> Unit) = add(TextView(ctx).apply {
         this.text = text
@@ -434,7 +434,7 @@ class Ui(val host: Host, val body: LinearLayout) {
         gravity = Gravity.CENTER
         setTextColor(c(R.color.accent))
         background = ctx.getDrawable(R.drawable.btn_outline)
-        setPadding(dp(16), dp(10), dp(16), dp(10))
+        setPaddingRelative(dp(16), dp(10), dp(16), dp(10))
         setOnClickListener { onClick() }
     }, lp().apply { setMargins(dp(40), dp(10), dp(40), dp(4)) })
 
@@ -444,7 +444,7 @@ class Ui(val host: Host, val body: LinearLayout) {
         gravity = Gravity.CENTER
         setTextColor(0xFFFFFFFF.toInt())
         background = ctx.getDrawable(R.drawable.btn_filled)
-        setPadding(dp(16), dp(10), dp(16), dp(10))
+        setPaddingRelative(dp(16), dp(10), dp(16), dp(10))
         setOnClickListener { onClick() }
     }, lp().apply { setMargins(dp(40), dp(18), dp(40), dp(4)) })
 
@@ -462,12 +462,12 @@ class Ui(val host: Host, val body: LinearLayout) {
                 setBackgroundColor(ctx.getColor(R.color.page_light))
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(6), 0, dp(12), 0)
+                setPaddingRelative(dp(6), 0, dp(12), 0)
             }
             bar.addView(ImageView(ctx).apply {
                 setImageResource(R.drawable.ic_back)
                 setColorFilter(ctx.getColor(R.color.ink_soft))
-                setPadding(dp(14), dp(14), dp(14), dp(14))
+                setPaddingRelative(dp(14), dp(14), dp(14), dp(14))
                 val tv = android.util.TypedValue()
                 ctx.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)
                 background = ctx.getDrawable(tv.resourceId)
@@ -480,13 +480,13 @@ class Ui(val host: Host, val body: LinearLayout) {
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setTextColor(ctx.getColor(R.color.ink))
-                setPadding(dp(12), 0, 0, 0)
+                setPaddingRelative(dp(12), 0, 0, 0)
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
             val scroll = ScrollView(ctx).apply { isFillViewport = true }
             val body = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(0, 0, 0, dp(24))
+                setPaddingRelative(0, 0, 0, dp(24))
             }
             scroll.addView(body)
             root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
