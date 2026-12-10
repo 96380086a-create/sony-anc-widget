@@ -95,6 +95,55 @@ object Screens {
 
     // ------------------------------------------------------------------ All device settings
 
+    val sectionKeys = listOf("sound", "ambient", "adaptive", "connection", "controls", "voice", "wearing", "battery", "calling", "system")
+
+    /** Opens a screen by name (used by the automatic screenshots). */
+    fun byName(name: String): Screen? = when (name) {
+        "all" -> allSettings()
+        "autoAmbient" -> autoAmbient()
+        "stc" -> speakToChat()
+        "editHome" -> editHome()
+        "listening" -> listening()
+        "room" -> room()
+        "dsee" -> dsee()
+        "connection" -> connection()
+        "sourceSwitch" -> sourceSwitch()
+        "touch" -> touch()
+        "ncToggle" -> ncToggle()
+        "headGesture" -> headGesture()
+        "autoPause" -> autoPause()
+        "voiceAssist" -> voiceAssist()
+        "batterySafe" -> batterySafe()
+        "caringCharge" -> caringCharge()
+        "autoOff" -> autoOff()
+        "selfVoice" -> selfVoice()
+        "voiceGuide" -> voiceGuide()
+        "adaptive" -> adaptive()
+        "activity" -> activity(Adaptive.Activity.entries[1])
+        "findEq" -> findEq()
+        "fitTest" -> fitTest()
+        "devices" -> devices()
+        "gestureTest" -> gestureTest()
+        "gs" -> generalSetting(0xD1)
+        "widgets" -> widgetPreview()
+        else -> null
+    }
+
+    private fun widgetPreview() = Screen("וידג'טים") { _ ->
+        val d = ctx.resources.displayMetrics.density
+        for ((rv, size) in AncWidgetProvider.previews(ctx)) {
+            val frame = android.widget.FrameLayout(ctx).apply {
+                setBackgroundColor(0xFF2E3B4E.toInt())
+                setPadding(dp(16), dp(16), dp(16), dp(16))
+            }
+            val inner = android.widget.FrameLayout(ctx)
+            frame.addView(inner, android.widget.FrameLayout.LayoutParams((size.width * d).toInt(), (size.height * d).toInt()))
+            inner.addView(rv.apply(ctx, inner))
+            custom(frame)
+            spacer(8)
+        }
+    }
+
     fun allSettings() = Screen("כל הגדרות המכשיר", onShow = { it.exec(AncController.Action.LoadSettings) }) { st ->
         val set = st.settings
         val linked = st.link == LinkState.CONNECTED || st.link == LinkState.CONNECTING

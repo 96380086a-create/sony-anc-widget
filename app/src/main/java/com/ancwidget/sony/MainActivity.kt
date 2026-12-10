@@ -267,7 +267,22 @@ class MainActivity : Activity(), Host {
         findViewById<View>(R.id.nav_menu).setOnClickListener { selectTab(Page.MENU) }
         showPage(Page.DEVICE)
 
-        requestNeededPermissions()
+        if (intent.getBooleanExtra("demo", false)) Demo.install(this) else requestNeededPermissions()
+        intent.getStringExtra("screen")?.let { openNamed(it) }
+    }
+
+    /** Opens a page by name; used together with demo mode for the automatic screenshots. */
+    private fun openNamed(name: String) {
+        if (intent.getBooleanExtra("expandAll", false)) expanded.addAll(Screens.sectionKeys)
+        when (name) {
+            "home" -> Unit
+            "homeAmbient" -> ambientExpanded = true
+            "menu" -> selectTab(Page.MENU)
+            "allOpen" -> { expanded.addAll(Screens.sectionKeys); push(Screens.allSettings()) }
+            "eq" -> openEqualizerPage()
+            "eqEdit" -> { openEqualizerPage(); toggleEdit() }
+            else -> Screens.byName(name)?.let { push(it) }
+        }
     }
 
     override fun onResume() {
@@ -275,7 +290,7 @@ class MainActivity : Activity(), Host {
         AncController.addListener(listener)
         render(StateStore.get(this))
         updateDeviceName()
-        if (AncController.hasPermission(this)) {
+        if (!AncController.demo && AncController.hasPermission(this)) {
             AncController.hold(token)
             AncController.execute(this, AncController.Action.Refresh)
         }

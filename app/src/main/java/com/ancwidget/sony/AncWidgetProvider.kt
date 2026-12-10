@@ -33,6 +33,12 @@ class AncWidgetProvider : AppWidgetProvider() {
             for (id in ids) mgr.updateAppWidget(id, views)
         }
 
+        /** The three widget sizes, for the in-app preview. */
+        fun previews(ctx: Context): List<Pair<RemoteViews, SizeF>> {
+            val st = StateStore.get(ctx)
+            return listOf(single(ctx, st) to SizeF(72f, 72f), compact(ctx, st) to SizeF(250f, 72f), full(ctx, st) to SizeF(300f, 150f))
+        }
+
         private fun build(ctx: Context): RemoteViews {
             val st = StateStore.get(ctx)
             return if (Build.VERSION.SDK_INT >= 31) {

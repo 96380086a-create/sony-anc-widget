@@ -41,6 +41,9 @@ object AncController {
         data class GestureTraining(val start: Boolean) : Action()
     }
 
+    /** Preview mode: actions only change the shown state, nothing is sent. */
+    @Volatile var demo = false
+
     private const val LINGER_MS = 6_000L
     private const val LINGER_HELD_MS = 60_000L
 
@@ -114,6 +117,14 @@ object AncController {
             is Action.FitCancel -> { fitCancelled = true; publish { it.copy(settings = it.settings + (S.FIT_STATE to 0)) } }
             is Action.SetSetting -> publish { it.copy(settings = it.settings + (a.key to a.value)) }
             else -> Unit
+        }
+        if (demo) {
+            if (action is Action.SetMode) { val m = action.mode; publish { it.copy(mode = m, pendingMode = null) } }
+            if (action is Action.SetAmbient) publish {
+                it.copy(ambientLevel = action.level ?: it.ambientLevel, focusOnVoice = action.focusOnVoice ?: it.focusOnVoice,
+                    autoAmbient = action.autoAmbient ?: it.autoAmbient, autoAmbientSensitivity = action.sensitivity ?: it.autoAmbientSensitivity)
+            }
+            return
         }
         val finalAction = action
         worker.execute { runAction(finalAction) }
