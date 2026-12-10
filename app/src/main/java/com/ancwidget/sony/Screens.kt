@@ -623,7 +623,7 @@ object Screens {
                 image(R.drawable.ill_find_eq, 150)
                 title("מצא את איזון הצליל שאתה אוהב")
                 paragraph("הפעל מוזיקה שאתה מכיר. בכל שלב תשווה בין שתי אפשרויות ותבחר את זו שנשמעת לך טוב יותר.")
-                note("התוצאה תישמר ב„מותאם 2” באקולייזר.")
+                note("התוצאה תישמר ב\"מותאם 2\" באקולייזר.")
                 button("התחלה") { findStep = 1; applyFind(host, 0); host.refresh() }
             }
             findStep <= rounds.size -> {
@@ -641,7 +641,7 @@ object Screens {
             else -> {
                 title("האיזון שלך נשמר")
                 chart(findBands(rounds.size - 1))
-                paragraph("ההגדרה נשמרה ב„מותאם 2” ופעילה עכשיו. אפשר לכוונן אותה בכל עת במסך האקולייזר.")
+                paragraph("ההגדרה נשמרה ב\"מותאם 2\" ופעילה עכשיו. אפשר לכוונן אותה בכל עת במסך האקולייזר.")
                 button("פתיחת האקולייזר") { host.openEqualizer() }
                 outlineButton("התחלה מחדש") { findStep = 0; picks.fill(0); host.refresh() }
             }
@@ -770,7 +770,7 @@ object Screens {
             active -> "מצב תרגול פעיל. הנהן או נער את הראש."
             else -> "ממתין לאישור מהאוזניות… אם זה לא משתנה, נסה לצאת ולהיכנס שוב."
         })
-        if (!S.isOn(st.settings[S.HEAD_GESTURE])) note("שים לב: „תנועות ראש” כבויות בהגדרות. ייתכן שצריך להפעיל אותן כדי שהזיהוי יעבוד.")
+        if (!S.isOn(st.settings[S.HEAD_GESTURE])) note("שים לב: \"תנועות ראש\" כבויות בהגדרות. ייתכן שצריך להפעיל אותן כדי שהזיהוי יעבוד.")
 
         val nods = gestureEvents.count { it.type == 0 }
         val shakes = gestureEvents.count { it.type == 1 }

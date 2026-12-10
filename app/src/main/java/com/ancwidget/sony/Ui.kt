@@ -100,9 +100,9 @@ class Ui(val host: Host, val body: LinearLayout) {
             setPadding(dp(24), dp(top), dp(24), dp(2))
         })
 
+    /** Separates blocks of a page; on the grouped design this is just a little space. */
     fun divider(top: Int = 0, start: Int = 0) {
-        val v = View(ctx).apply { setBackgroundColor(0xFFE3E5E5.toInt()) }
-        add(v, lp(h = dp(1)).apply { topMargin = dp(top); marginStart = dp(start) })
+        add(View(ctx), lp(h = dp(6 + top)))
     }
 
     fun link(text: String, onClick: () -> Unit) = add(tv(text, 15f, c(R.color.accent)).apply {
@@ -322,7 +322,7 @@ class Ui(val host: Host, val body: LinearLayout) {
             bar.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         add(bar, lp().apply { setMargins(dp(12), dp(4), dp(12), 0) })
-        divider()
+        add(View(ctx).apply { setBackgroundColor(c(R.color.hairline)) }, lp(h = dp(1)))
     }
 
     /** Discrete slider with value labels under it (e.g. -2 .. +2). */
@@ -358,12 +358,13 @@ class Ui(val host: Host, val body: LinearLayout) {
         val bar = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             background = ctx.getDrawable(R.drawable.seg_box)
-            setPadding(dp(1), dp(1), dp(1), dp(1))
+            setPadding(dp(3), dp(3), dp(3), dp(3))
         }
         labels.forEachIndexed { i, label ->
-            bar.addView(tv(label, 13f, c(if (i == selected) R.color.accent else R.color.ink)).apply {
+            bar.addView(tv(label, 13.5f, c(if (i == selected) R.color.accent else R.color.ink_soft)).apply {
                 gravity = Gravity.CENTER
-                setPadding(dp(4), dp(9), dp(4), dp(9))
+                if (i == selected) typeface = ctx.resources.getFont(R.font.heebo_bold)
+                setPadding(dp(4), dp(8), dp(4), dp(8))
                 setBackgroundResource(if (i == selected) R.drawable.seg_box_on else R.drawable.seg_box_cell)
                 setOnClickListener { onSelect(i) }
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
@@ -410,7 +411,7 @@ class Ui(val host: Host, val body: LinearLayout) {
         col.addView(tv(title, 15f, if (good) 0xFF2E9E5B.toInt() else 0xFFD9822B.toInt(), bold = true))
         col.addView(tv(text, 13f, c(R.color.ink_soft)).apply { setPadding(0, dp(2), 0, 0) })
         row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        add(row)
+        addGrouped(row)
     }
 
     /** Read-only equalizer chart. */

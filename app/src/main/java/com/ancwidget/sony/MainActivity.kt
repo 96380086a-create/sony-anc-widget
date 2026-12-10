@@ -154,8 +154,10 @@ class MainActivity : Activity(), Host {
     /** The whole app runs in Hebrew, right to left, whatever language the phone is set to. */
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(base)
+        val he = java.util.Locale.forLanguageTag("he-IL")
+        java.util.Locale.setDefault(he)   // text direction "locale" follows the default locale
         val cfg = android.content.res.Configuration()
-        cfg.setLocale(java.util.Locale.forLanguageTag("he-IL"))
+        cfg.setLocale(he)
         applyOverrideConfiguration(cfg)
     }
 
@@ -306,6 +308,11 @@ class MainActivity : Activity(), Host {
         when (name) {
             "home" -> Unit
             "homeAmbient" -> ambientExpanded = true
+            "dialog" -> window.decorView.postDelayed({
+                choose(getString(R.string.auto_ambient_sens), Screens.sensNames) {}
+            }, 600)
+            "popup" -> window.decorView.postDelayed({ showMoreMenu(findViewById(R.id.btn_more)) }, 600)
+            "confirm" -> window.decorView.postDelayed({ confirmPowerOff() }, 600)
             "menu" -> selectTab(Page.MENU)
             "allOpen" -> { expanded.addAll(Screens.sectionKeys); push(Screens.allSettings()) }
             "eq" -> openEqualizerPage()
@@ -509,7 +516,7 @@ class MainActivity : Activity(), Host {
             val cb = afterActivityPermission
             afterActivityPermission = null
             if (Adaptive.hasPermission(this)) cb?.invoke()
-            else toast("בלי הרשאת „פעילות גופנית” אי אפשר לזהות הליכה או נסיעה")
+            else toast("בלי הרשאת \"פעילות גופנית\" אי אפשר לזהות הליכה או נסיעה")
             renderStack()
             return
         }

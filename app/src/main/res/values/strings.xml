@@ -36,7 +36,7 @@
     <string name="add_tile">הוספה להגדרות המהירות</string>
     <string name="add_tile_desc">החלפת מצב מכל מסך</string>
     <string name="widget_manual">לחיצה ארוכה על מסך הבית ← ווידג׳טים ← בקרת רעשים</string>
-    <string name="tile_manual">משיכת תפריט ההגדרות המהירות ← עריכה ← גרירת האריח „בקרת רעשים”</string>
+    <string name="tile_manual">משיכת תפריט ההגדרות המהירות ← עריכה ← גרירת האריח \"בקרת רעשים\"</string>
     <string name="info_note">האפליקציה מתחברת לאוזניות רק לרגע הפעולה ומשתחררת אחרי כמה שניות, כך שאינה מפריעה לאפליקציית Sound Connect.</string>
     <string name="log_title">יומן תקשורת</string>
     <string name="copy_log">העתקת היומן</string>
@@ -57,7 +57,7 @@
     <string name="status_error_short">לא זמין</string>
     <string name="status_tap_to_control">הקש לשליטה</string>
     <string name="subtitle_no_device">לא נמצאו אוזניות מצומדות</string>
-    <string name="subtitle_need_permission">נדרשת הרשאת „מכשירים בקרבת מקום”</string>
+    <string name="subtitle_need_permission">נדרשת הרשאת \"מכשירים בקרבת מקום\"</string>
     <string name="choose_device">בחירת אוזניות</string>
 
     <string name="err_permission">יש לפתוח את האפליקציה ולאשר הרשאה</string>
@@ -75,7 +75,7 @@
     <string name="update_downloading">מוריד… %1$d%%</string>
     <string name="update_installing">מתקין…</string>
     <string name="update_error">שגיאה: %1$s</string>
-    <string name="update_need_permission">יש לאשר „התקנת אפליקציות לא מוכרות” ולחזור לכאן</string>
+    <string name="update_need_permission">יש לאשר \"התקנת אפליקציות לא מוכרות\" ולחזור לכאן</string>
     <string name="row_device">האוזניות שלי</string>
     <string name="refresh">רענון</string>
     <string name="mode_desc_nc">חוסם את רעשי הסביבה</string>
