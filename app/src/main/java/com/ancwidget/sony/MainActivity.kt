@@ -869,7 +869,7 @@ class MainActivity : Activity(), Host {
     }
 
     private val btWatch = object : android.content.BroadcastReceiver() {
-        override fun onReceive(c: android.content.Context, i: Intent) {
+        override fun onReceive(c: android.content.Context, i: android.content.Intent) {
             window.decorView.postDelayed({ checkBluetooth() }, 600)
         }
     }
@@ -898,7 +898,7 @@ class MainActivity : Activity(), Host {
     }
 
     private fun openBluetoothSettings() {
-        try { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) {}
+        try { startActivity(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) {}
     }
 
     // ---------------------------------------------------------------- earbuds animation
