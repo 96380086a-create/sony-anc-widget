@@ -62,6 +62,8 @@ class MainActivity : Activity(), Host {
     private var connectingUntil = 0L
     private var wasOffline: Boolean? = null
     private var demoLinked: Boolean? = null
+    private var lastLinkSeen: LinkState? = null
+    private var btCheckSeq = 0
     private val floaters = ArrayList<android.animation.Animator>()
     private lateinit var errorText: TextView
     private lateinit var logText: TextView
@@ -808,12 +810,17 @@ class MainActivity : Activity(), Host {
     /** Shows the controls when the earbuds are connected, otherwise a screen that helps connecting them. */
     private fun renderConnection(st: HeadphoneState) {
         val now = System.currentTimeMillis()
-        if (st.link == LinkState.CONNECTED) { btLinked = true; connectingUntil = 0 }
+        if (st.link == LinkState.CONNECTED) connectingUntil = 0
+        if (st.link != lastLinkSeen) {
+            lastLinkSeen = st.link
+            if (st.link == LinkState.CONNECTED || st.link == LinkState.DISCONNECTED) window.decorView.post { checkBluetooth() }
+        }
         if (st.link == LinkState.ERROR && connectingUntil > now) {
             connectingUntil = 0
             toast(getString(R.string.offline_failed))
         }
-        val offline = !btOn || !hasTarget || (btLinked == false && st.link != LinkState.CONNECTED)
+        val liveLink = AncController.isConnected || (AncController.demo && st.link == LinkState.CONNECTED)
+        val offline = !btOn || !hasTarget || (btLinked == false && !liveLink)
         offlineView.visibility = if (offline) View.VISIBLE else View.GONE
         homeContent.visibility = if (offline) View.GONE else View.VISIBLE
         findViewById<View>(R.id.btn_power).visibility = if (offline) View.INVISIBLE else View.VISIBLE
@@ -854,25 +861,35 @@ class MainActivity : Activity(), Host {
         val target = AncController.targetDevice()
         hasTarget = target != null
         if (target == null) { finish(false); return }
+        // 1) Is there a Bluetooth link to the earbuds at all? (works on most phones)
+        val acl: Boolean? = try {
+            target.javaClass.getMethod("isConnected").invoke(target) as? Boolean
+        } catch (_: Throwable) { null }
+        if (acl != null) { finish(acl); return }
+        // 2) Otherwise ask the audio profiles, but never wait more than 2 seconds for them
+        val seq = ++btCheckSeq
         val profiles = mutableListOf(android.bluetooth.BluetoothProfile.A2DP, android.bluetooth.BluetoothProfile.HEADSET)
         if (android.os.Build.VERSION.SDK_INT >= 33) profiles += android.bluetooth.BluetoothProfile.LE_AUDIO
         var pending = profiles.size
         var found = false
+        var finished = false
         val main = android.os.Handler(mainLooper)
+        fun complete() { if (!finished && seq == btCheckSeq) { finished = true; finish(found) } }
+        main.postDelayed({ complete() }, 2000)
         for (p in profiles) {
             val ok = try {
                 adapter.getProfileProxy(this, object : android.bluetooth.BluetoothProfile.ServiceListener {
                     override fun onServiceConnected(profile: Int, proxy: android.bluetooth.BluetoothProfile) {
                         try { if (proxy.connectedDevices.any { it.address == target.address }) found = true } catch (_: Exception) {}
                         try { adapter.closeProfileProxy(profile, proxy) } catch (_: Exception) {}
-                        main.post { if (--pending == 0) finish(found) }
+                        main.post { if (--pending == 0) complete() }
                     }
                     override fun onServiceDisconnected(profile: Int) {}
                 }, p)
             } catch (_: Exception) { false }
             if (!ok) pending--
         }
-        if (pending == 0) finish(found)
+        if (pending == 0) complete()
     }
 
     private val btWatch = object : android.content.BroadcastReceiver() {
@@ -919,19 +936,19 @@ class MainActivity : Activity(), Host {
         buds.forEachIndexed { i, v ->
             v.animate().cancel()
             v.cameraDistance = 9000 * d
-            v.translationY = 70 * d
+            v.translationY = 90 * d
             v.alpha = 0f
-            v.scaleX = 0.7f; v.scaleY = 0.7f
-            v.rotationX = 40f
-            v.rotation = if (i == 0) -16f else 14f
+            v.scaleX = 0.68f; v.scaleY = 0.68f
+            v.rotationX = 42f
+            v.rotation = if (i == 0) -18f else 16f
             v.animate().translationY(0f).alpha(1f).scaleX(1f).scaleY(1f).rotationX(0f).rotation(0f)
-                .setStartDelay(80L + i * 140L).setDuration(1000)
-                .setInterpolator(android.view.animation.DecelerateInterpolator(2.3f))
+                .setStartDelay(150L + i * 300L).setDuration(2200)
+                .setInterpolator(android.view.animation.PathInterpolator(0.22f, 0.61f, 0.36f, 1f))
                 .withEndAction { if (i == buds.lastIndex) startFloat() }
                 .start()
         }
         heroGlow.alpha = 0f
-        heroGlow.animate().alpha(1f).setStartDelay(350).setDuration(900).start()
+        heroGlow.animate().alpha(1f).setStartDelay(600).setDuration(1600).start()
     }
 
     /** Slow, endless up-and-down drift with a slight tilt, each earbud on its own rhythm. */
