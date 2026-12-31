@@ -477,6 +477,10 @@ object AncController {
             val custom = if (own) it.customBands + (preset to bands!!) else it.customBands
             it.copy(eqPreset = preset, eqBands = b, customBands = custom, eqSupported = true)
         }
+        // An earlier version's speech curve on the earbuds: replace it with the current one
+        if (bands != null && preset == EqPresets.MANUAL && bands in SPEECH_OLD) {
+            main.post { execute(appCtx, Action.SetEqPreset(SPEECH)) }
+        }
     }
 
     private fun parseAudio(p: ByteArray) {

@@ -51,7 +51,7 @@ object EqPresets {
         return if (p.code == st.eqPreset) st.eqBands else p.defaults
     }
 
-    fun isSpeech(code: Int, bands: List<Int>) = code == MANUAL && bands == SPEECH_BANDS
+    fun isSpeech(code: Int, bands: List<Int>) = code == MANUAL && (bands == SPEECH_BANDS || bands in SPEECH_OLD)
 
     /** Code sent to the earbuds: the speech preset lives in the Manual slot. */
     fun wireCode(code: Int) = if (code == SPEECH) MANUAL else code
@@ -60,6 +60,9 @@ object EqPresets {
 /**
  * Speech preset (lessons, lectures, podcasts), on the earbuds' ±6 band scale
  * 31, 63, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz.
+ *
+ * v2 (after listening on the earbuds: the first curve sounded too soft): more presence at 1–4 kHz,
+ * 500 Hz back to neutral, and the top no longer rolled off, so words come through crisp.
  *
  * Built in two layers:
  * 1. Undo the WF-1000XM6's own tilt. Its stock tuning is warm, with a bass shelf below ~500 Hz that
@@ -72,7 +75,10 @@ object EqPresets {
  * a gentle lift at 1–2 kHz for clear words, and 8–16 kHz softened so long listening stays easy.
  */
 const val SPEECH = 0x1A0
-val SPEECH_BANDS = listOf(-6, -4, -2, -2, -1, 1, 3, 1, -1, -1)
+val SPEECH_BANDS = listOf(-6, -5, -3, -2, 0, 2, 4, 3, 1, 0)
+
+/** Earlier speech curves still sitting in the earbuds' Manual slot; upgraded when seen. */
+val SPEECH_OLD = listOf(listOf(-6, -4, -2, -2, -1, 1, 3, 1, -1, -1))
 
 enum class LinkState { DISCONNECTED, CONNECTING, CONNECTED, ERROR }
 
