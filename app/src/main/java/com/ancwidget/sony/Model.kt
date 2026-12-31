@@ -30,6 +30,7 @@ object EqPresets {
         EqPreset(0x31, R.string.eq_clear, R.string.eq_clear_desc, listOf(0, 0, 0, 0, 0, 0, 0, 2, 2, 3)),
         EqPreset(0x32, R.string.eq_hard, R.string.eq_hard_desc, listOf(4, 4, -1, -1, 0, 0, 0, 2, 2, 3)),
         EqPreset(0x33, R.string.eq_soft, R.string.eq_soft_desc, listOf(-3, -2, -1, 1, 1, 1, 0, 0, -2, -3)),
+        EqPreset(SPEECH, R.string.eq_speech, R.string.eq_speech_desc, SPEECH_BANDS),
         EqPreset(0x20, R.string.eq_game, R.string.eq_game_desc, listOf(-6, -2, 2, 3, 1, -1, 1, 3, 0, -2)),
         EqPreset(0xA0, R.string.eq_manual, R.string.eq_manual_desc, flat, editable = true),
         EqPreset(0xA1, R.string.eq_custom1, R.string.eq_custom_desc, flat, editable = true),
@@ -39,7 +40,39 @@ object EqPresets {
     val bandLabels = listOf("31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
     fun byCode(code: Int) = all.firstOrNull { it.code == code }
     fun indexOf(code: Int) = all.indexOfFirst { it.code == code }.coerceAtLeast(0)
+
+    /** The preset the earbuds are on now, telling the speech curve apart from other manual settings. */
+    fun current(st: HeadphoneState): EqPreset =
+        if (isSpeech(st.eqPreset, st.eqBands)) byCode(SPEECH)!! else byCode(st.eqPreset) ?: all[0]
+
+    /** Bands to draw for the current preset. */
+    fun currentBands(st: HeadphoneState): List<Int> {
+        val p = current(st)
+        return if (p.code == st.eqPreset) st.eqBands else p.defaults
+    }
+
+    fun isSpeech(code: Int, bands: List<Int>) = code == MANUAL && bands == SPEECH_BANDS
+
+    /** Code sent to the earbuds: the speech preset lives in the Manual slot. */
+    fun wireCode(code: Int) = if (code == SPEECH) MANUAL else code
 }
+
+/**
+ * Speech preset (lessons, lectures, podcasts), on the earbuds' ±6 band scale
+ * 31, 63, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz.
+ *
+ * Built in two layers:
+ * 1. Undo the WF-1000XM6's own tilt. Its stock tuning is warm, with a bass shelf below ~500 Hz that
+ *    grows by a few dB with noise cancelling on, a dip near 700 Hz and some extra 4–8 kHz.
+ * 2. Shape for the voice. Nothing useful for speech lies under ~80 Hz; voices sit at 85–255 Hz with
+ *    vowels up to ~2 kHz; intelligibility peaks around 2 kHz (consonants), with 1 and 4 kHz next;
+ *    sibilance and recording hiss live at 8 kHz and up.
+ *
+ * Result: sub-bass removed, the boomy shelf brought back to neutral (body of the voice kept),
+ * a gentle lift at 1–2 kHz for clear words, and 8–16 kHz softened so long listening stays easy.
+ */
+const val SPEECH = 0x1A0
+val SPEECH_BANDS = listOf(-6, -4, -2, -2, -1, 1, 3, 1, -1, -1)
 
 enum class LinkState { DISCONNECTED, CONNECTING, CONNECTED, ERROR }
 

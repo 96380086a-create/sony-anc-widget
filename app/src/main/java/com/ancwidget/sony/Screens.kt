@@ -195,7 +195,7 @@ object Screens {
 
         section("sound", R.drawable.ic_sec_sound, "איכות צליל / עוצמה") {
             if (st.bgmSupported) row("מצב האזנה", if (st.bgmOn) "מוזיקת רקע" else "רגיל") { host.push(listening()) }
-            if (st.eqSupported) row("אקולייזר", ctx.getString((EqPresets.byCode(st.eqPreset) ?: EqPresets.all[0]).name)) { host.openEqualizer() }
+            if (st.eqSupported) row("אקולייזר", ctx.getString(EqPresets.current(st).name)) { host.openEqualizer() }
             if (st.eqSupported) row("מצא את האקולייזר שלך") { host.push(findEq()) }
             set[S.DSEE]?.let { row("DSEE Extreme", if (it == 0x01) "אוטומטי" else "כבוי") { host.push(dsee()) } }
         }

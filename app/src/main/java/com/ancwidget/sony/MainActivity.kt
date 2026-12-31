@@ -370,6 +370,8 @@ class MainActivity : Activity(), Host {
             "allOpen" -> { expanded.addAll(Screens.sectionKeys); push(Screens.allSettings()) }
             "eq" -> openEqualizerPage()
             "eqEdit" -> { openEqualizerPage(); toggleEdit() }
+            "eqSpeech" -> { AncController.execute(this, AncController.Action.SetEqPreset(SPEECH)); openEqualizerPage() }
+            "homeSpeech" -> AncController.execute(this, AncController.Action.SetEqPreset(SPEECH))
             else -> Screens.byName(name)?.let { push(it) }
         }
     }
@@ -463,7 +465,7 @@ class MainActivity : Activity(), Host {
 
     private fun openEqualizerPage() {
         val st = StateStore.get(this)
-        eqIndex = EqPresets.indexOf(if (st.eqPreset < 0) 0 else st.eqPreset)
+        eqIndex = EqPresets.indexOf(EqPresets.current(st).code)
         showPage(Page.EQ)
         renderEq(st)
     }
@@ -509,7 +511,11 @@ class MainActivity : Activity(), Host {
         val preset = EqPresets.all[eqIndex]
         eqName.setText(preset.name)
         eqDesc.text = if (preset.desc != 0) getString(preset.desc) else ""
-        val bands = if (st.eqPreset == preset.code) st.eqBands else st.customBands[preset.code] ?: preset.defaults
+        val bands = when {
+            preset.code == SPEECH -> preset.defaults
+            st.eqPreset == preset.code -> st.eqBands
+            else -> st.customBands[preset.code] ?: preset.defaults
+        }
         if (!eqChart.dragging) eqChart.bands = bands
         eqChart.dimmed = preset.code == 0x00
         eqChart.editable = eqEditing
@@ -784,9 +790,8 @@ class MainActivity : Activity(), Host {
         stcValue.visibility = if (stcValue.text.isNullOrEmpty()) View.GONE else View.VISIBLE
 
         // Equalizer card
-        val preset = EqPresets.byCode(st.eqPreset) ?: EqPresets.all[0]
-        eqPillText.setText(preset.name)
-        eqMini.bands = if (st.eqPreset == preset.code) st.eqBands else preset.defaults
+        eqPillText.setText(EqPresets.current(st).name)
+        eqMini.bands = EqPresets.currentBands(st)
 
         // Adaptive sound control
         findViewById<TextView>(R.id.adaptive_value).text = if (Adaptive.isEnabled(this))

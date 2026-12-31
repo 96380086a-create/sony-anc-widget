@@ -121,6 +121,8 @@
     <string name="eq_hard">דינמי</string>
     <string name="eq_soft">רך</string>
     <string name="eq_game">משחקים</string>
+    <string name="eq_speech">דיבור</string>
+    <string name="eq_speech_desc">קול ברור וטבעי לשיעורים, הרצאות ופודקאסטים.</string>
     <string name="eq_manual">ידני</string>
     <string name="eq_custom1">מותאם 1</string>
     <string name="eq_custom2">מותאם 2</string>

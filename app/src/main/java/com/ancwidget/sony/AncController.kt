@@ -105,7 +105,8 @@ object AncController {
         }
         when (val a = action) {
             is Action.SetEqPreset -> publish {
-                it.copy(eqPreset = a.code, eqBands = it.customBands[a.code] ?: EqPresets.byCode(a.code)?.defaults ?: it.eqBands)
+                if (a.code == SPEECH) it.copy(eqPreset = EqPresets.MANUAL, eqBands = SPEECH_BANDS)
+                else it.copy(eqPreset = a.code, eqBands = it.customBands[a.code] ?: EqPresets.byCode(a.code)?.defaults ?: it.eqBands)
             }
             is Action.SetEqBands -> publish {
                 it.copy(eqPreset = a.code, eqBands = a.bands, customBands = it.customBands + (a.code to a.bands))
@@ -160,15 +161,21 @@ object AncController {
                     sendMode(s, if (st.mode == AncMode.UNKNOWN) AncMode.AMBIENT else st.mode)
                 }
                 is Action.SetEqPreset -> {
-                    s.send(byteArrayOf(SonyProtocol.EQEBB_SET_PARAM.toByte(), 0x00, action.code.toByte(), 0x00))
+                    // The speech preset is a curve written into the Manual slot. Going back to Manual
+                    // afterwards restores the person's own manual curve, which the speech curve replaced.
+                    val bands = when (action.code) {
+                        SPEECH -> SPEECH_BANDS
+                        EqPresets.MANUAL -> currentState().customBands[EqPresets.MANUAL]
+                        else -> null
+                    }
+                    if (bands != null) {
+                        s.send(eqBandsFrame(EqPresets.wireCode(action.code), bands))
+                    } else {
+                        s.send(byteArrayOf(SonyProtocol.EQEBB_SET_PARAM.toByte(), 0x00, action.code.toByte(), 0x00))
+                    }
                     s.request(byteArrayOf(SonyProtocol.EQEBB_GET_PARAM.toByte(), 0x00), SonyProtocol.EQEBB_RET_PARAM, 1000)
                 }
-                is Action.SetEqBands -> {
-                    val b = ByteArray(4 + 10)
-                    b[0] = SonyProtocol.EQEBB_SET_PARAM.toByte(); b[1] = 0x00; b[2] = action.code.toByte(); b[3] = 10
-                    for (i in 0 until 10) b[4 + i] = (action.bands.getOrElse(i) { 0 }.coerceIn(-6, 6) + 6).toByte()
-                    s.send(b)
-                }
+                is Action.SetEqBands -> s.send(eqBandsFrame(EqPresets.wireCode(action.code), action.bands))
                 is Action.SetBgm -> {
                     if (bgmType >= 0) {
                         val room = currentState().bgmRoom
@@ -448,6 +455,14 @@ object AncController {
         }
     }
 
+    /** EQ set-param with a preset code and its 10 bands (wire values are band + 6). */
+    private fun eqBandsFrame(code: Int, bands: List<Int>): ByteArray {
+        val b = ByteArray(4 + 10)
+        b[0] = SonyProtocol.EQEBB_SET_PARAM.toByte(); b[1] = 0x00; b[2] = code.toByte(); b[3] = 10
+        for (i in 0 until 10) b[4 + i] = (bands.getOrElse(i) { 0 }.coerceIn(-6, 6) + 6).toByte()
+        return b
+    }
+
     private fun parseEq(p: ByteArray) {
         if (p.size < 4) return
         val u = IntArray(p.size) { p[it].toInt() and 0xFF }
@@ -457,7 +472,9 @@ object AncController {
         val bands: List<Int>? = if (count == 10 && p.size >= 14) List(10) { u[4 + it] - 6 } else null
         publish {
             val b = bands ?: it.customBands[preset] ?: EqPresets.byCode(preset)?.defaults ?: it.eqBands
-            val custom = if (bands != null && EqPresets.byCode(preset)?.editable == true) it.customBands + (preset to bands) else it.customBands
+            // The speech curve in the Manual slot is not the person's own manual setting: keep that one
+            val own = bands != null && EqPresets.byCode(preset)?.editable == true && !EqPresets.isSpeech(preset, bands)
+            val custom = if (own) it.customBands + (preset to bands!!) else it.customBands
             it.copy(eqPreset = preset, eqBands = b, customBands = custom, eqSupported = true)
         }
     }

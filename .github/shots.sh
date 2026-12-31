@@ -18,7 +18,7 @@ shot() {
   sleep 3
   adb exec-out screencap -p > "shots/$name.png"
 }
-for s in home homeAmbient menu eq eqEdit allOpen autoAmbient stc editHome listening room dsee connection \
+for s in home homeAmbient homeSpeech menu eq eqSpeech eqEdit allOpen autoAmbient stc editHome listening room dsee connection \
          sourceSwitch touch touchR ncToggle headGesture autoPause voiceAssist batterySafe caringCharge autoOff selfVoice \
          voiceGuide adaptive activity findEq fitTest devices gestureTest gs widgets widgetsOff about dialog popup confirm offline connecting; do
   shot "$s"
